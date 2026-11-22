@@ -20,21 +20,10 @@ Antarmuka web (Frontend) untuk **Kalerose Floral Boutique**, mencakup halaman pu
 * **Product Catalog (`/admin/products`):** Kelola daftar produk, harga, dan tombol *toggle* ketersediaan stok harian (`Available` / `Sold Out Today`).
 * **Sales Report (`/admin/reports`):** Rekap pendapatan, pencatatan transaksi manual (*Record Manual Sale*), serta ekspor laporan ke **PDF** dan **Excel (`.xls`)**.
 
+### 3. Super Admin (`/superadmin`)
 ---
 
-## Struktur Folder
-
-```text
-src/
-├── assets/                 # Logo dan aset visual Kalerose
-├── components/
-│   ├── admin/              # Komponen UI & ikon khusus panel Admin
-│   └── public/             # Komponen halaman publik (Navbar, Katalog, Event, Chatbot, Quiz)
-├── data/                   # Data statis / mock data sementara
-├── layouts/
-│   ├── AdminLayout.tsx     # Layout responsif dengan sidebar navigasi Admin
-│   └── PublicLayout.tsx    # Layout halaman utama pelanggan
-├── pages/
+ 
 │   ├── admin/              # Halaman operasional Admin (Dashboard, Events, Participants, Products, Reports)
 │   └── public/             # Halaman utama Storefront (HomePage)
 ├── styles/
