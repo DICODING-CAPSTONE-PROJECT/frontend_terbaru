@@ -1,0 +1,197 @@
+﻿@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Pinyon+Script&display=swap");
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Moglan Demo";
+  src: url("/fonts/MoglanDemo.woff2") format("woff2"),
+       url("/fonts/MoglanDemo.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Inter", sans-serif;
+  --font-serif: "Libre Baskerville", serif;
+  --font-display: "Moglan Demo", "Libre Baskerville", serif;
+  --font-script: "Pinyon Script", cursive;
+}
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background: #f9f5f0;
+  }
+
+  body {
+    min-width: 320px;
+    background: #f9f5f0;
+    color: #000;
+    font-family: "Inter", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a,
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 4px;
+  }
+
+  ::selection {
+    background: #6b1d2f;
+    color: #fff;
+  }
+}
+
+@layer components {
+  .page-grid {
+    width: min(100% - 32px, 1440px);
+    margin-inline: auto;
+  }
+
+  .nav-link {
+    position: relative;
+    font-size: 9px;
+    line-height: 1;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+  }
+
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -7px;
+    left: 0;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 250ms ease;
+  }
+
+  .nav-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0.21em;
+    text-transform: uppercase;
+  }
+
+  .button-primary,
+  .button-outline {
+    display: inline-flex;
+    min-height: 50px;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 0 22px;
+    border: 1px solid #6b1d2f;
+    font-size: 9px;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
+  }
+
+  .button-primary {
+    background: #6b1d2f;
+    color: #fff;
+  }
+
+  .button-primary:hover {
+    background: #511323;
+  }
+
+  .button-outline {
+    color: #6b1d2f;
+  }
+
+  .button-outline:hover {
+    background: #6b1d2f;
+    color: #fff;
+  }
+
+  .filter-mode {
+    min-height: 42px;
+    padding: 0 15px;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition:
+      color 200ms ease,
+      background-color 200ms ease;
+  }
+
+  .filter-mode + .filter-mode {
+    border-left: 1px solid #000;
+  }
+
+  .filter-mode.active {
+    background: #000;
+    color: #fff;
+  }
+
+  .event-form-label {
+    display: block;
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .event-form-input {
+    width: 100%;
+    border-bottom: 1px solid rgb(0 0 0 / 20%);
+    border-radius: 0;
+    padding-block: 12px;
+    background: transparent;
+    font-family: "Libre Baskerville", serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 200ms ease;
+  }
+
+  .event-form-input:focus {
+    border-color: #6b1d2f;
+  }
+
+  .event-form-input::placeholder {
+    color: rgb(0 0 0 / 32%);
+  }
+}
+
+@media (min-width: 768px) {
+  .page-grid {
+    width: min(100% - 80px, 1440px);
+  }
+
+  .button-primary,
+  .button-outline {
+    min-height: 54px;
+    padding-inline: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
