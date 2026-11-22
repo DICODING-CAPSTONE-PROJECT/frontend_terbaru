@@ -21,11 +21,4 @@ Antarmuka web (Frontend) untuk **Kalerose Floral Boutique**, mencakup halaman pu
 * **Sales Report (`/admin/reports`):** Rekap pendapatan, pencatatan transaksi manual (*Record Manual Sale*), serta ekspor laporan ke **PDF** dan **Excel (`.xls`)**.
 
 ### 3. Super Admin (`/superadmin`)
----
 
- 
-│   ├── admin/              # Halaman operasional Admin (Dashboard, Events, Participants, Products, Reports)
-│   └── public/             # Halaman utama Storefront (HomePage)
-├── styles/
-│   └── admin.css           # Stylesheet khusus panel Admin (Desktop, Tablet, & Mobile)
-└── App.tsx                 # Pengaturan routing antara Public Storefront & Admin Portal
