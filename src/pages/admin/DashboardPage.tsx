@@ -93,7 +93,6 @@ export default function DashboardPage() {
                   <th>Selected Event</th>
                   <th>WhatsApp</th>
                   <th>Payment Status</th>
-                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -117,11 +116,6 @@ export default function DashboardPage() {
                     <td className="medium">{r.phone}</td>
                     <td>
                       <StatusBadge status={r.status} />
-                    </td>
-                    <td>
-                      <button type="button" className="row-arrow">
-                        <Icon name="chevron" size={17} />
-                      </button>
                     </td>
                   </tr>
                 ))}

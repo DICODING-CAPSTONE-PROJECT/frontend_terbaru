@@ -3,12 +3,17 @@ import { Icon } from "../../components/admin/AdminIcons";
 import { Logo, adminNavigate } from "../../components/admin/AdminUI";
 import "../../styles/admin.css";
 
-export default function AdminLoginPage({ onLogin }: { onLogin: () => void }) {
+export default function AdminLoginPage({
+  onLogin,
+}: {
+  onLogin: (email: string) => void;
+}) {
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("admin@kalerose.com");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onLogin();
+    onLogin(email);
   };
 
   return (
@@ -27,7 +32,13 @@ export default function AdminLoginPage({ onLogin }: { onLogin: () => void }) {
             Email or Username
             <div className="input-with-icon">
               <Icon name="mail" size={18} />
-              <input required type="email" defaultValue="admin@kalerose.com" placeholder="Enter your email" />
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+              />
             </div>
           </label>
           <label>

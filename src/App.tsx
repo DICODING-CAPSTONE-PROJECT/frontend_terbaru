@@ -9,6 +9,7 @@ import ParticipantsPage from "./pages/admin/ParticipantsPage";
 import ProductsManagePage from "./pages/admin/ProductsManagePage";
 import SalesReportPage from "./pages/admin/SalesReportPage";
 import { HomePage } from "./pages/public/HomePage";
+import AccountsManagePage from "./pages/super-admin/AccountsManagePage";
 
 export function App() {
   const [path, setPath] = useState(window.location.pathname);
@@ -19,17 +20,59 @@ export function App() {
     return () => window.removeEventListener("popstate", updatePath);
   }, []);
 
+  const role = window.sessionStorage.getItem("kalerose-role");
+
+  const handleLogin = (email: string) => {
+    const normalized = email.toLowerCase().trim();
+    const isSuperAdmin =
+      normalized === "amelia@kalerose.com" || normalized.includes("superadmin");
+
+    if (isSuperAdmin) {
+      window.sessionStorage.setItem("kalerose-role", "super-admin");
+      adminNavigate("/super-admin/accounts");
+    } else {
+      window.sessionStorage.setItem("kalerose-role", "admin");
+      adminNavigate("/admin/dashboard");
+    }
+  };
+
+  const handleLogout = () => {
+    window.sessionStorage.removeItem("kalerose-role");
+    adminNavigate("/admin/login");
+  };
+
+  // Route Guard untuk Super Admin
+  if (path === "/super-admin" || path === "/super-admin/accounts") {
+    if (role !== "super-admin") {
+      return <AdminLoginPage onLogin={handleLogin} />;
+    }
+    return <AccountsManagePage onLogout={handleLogout} />;
+  }
+
+  // Halaman Login & Register
   if (path === "/admin" || path === "/admin/login") {
-    return <AdminLoginPage onLogin={() => adminNavigate("/admin/dashboard")} />;
+    return <AdminLoginPage onLogin={handleLogin} />;
   }
 
   if (path === "/admin/register") {
-    return <AdminRegisterPage onRegister={() => adminNavigate("/admin/dashboard")} />;
+    return (
+      <AdminRegisterPage
+        onRegister={() => {
+          window.sessionStorage.setItem("kalerose-role", "admin");
+          adminNavigate("/admin/dashboard");
+        }}
+      />
+    );
   }
 
+  // Route Guard untuk Staff Admin (Super Admin juga bisa mengakses dashboard operasional)
   if (path.startsWith("/admin/")) {
+    if (!role) {
+      return <AdminLoginPage onLogin={handleLogin} />;
+    }
+
     return (
-      <AdminLayout path={path} onLogout={() => adminNavigate("/admin/login")}>
+      <AdminLayout path={path} onLogout={handleLogout}>
         {path === "/admin/events" ? (
           <EventsManagePage />
         ) : path === "/admin/participants" ? (
