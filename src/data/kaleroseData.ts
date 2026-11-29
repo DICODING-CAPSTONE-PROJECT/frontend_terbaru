@@ -1,9 +1,11 @@
 ﻿export type Product = {
+  id?: string;
   name: string;
   price: number;
   occasion: "Birthday" | "Romance" | "Celebration";
   image: string;
   alt: string;
+  soldOut?: boolean;
 };
 
 export type Recipient = "Perempuan" | "Laki-laki";

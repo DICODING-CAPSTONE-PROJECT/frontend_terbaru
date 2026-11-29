@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { aiService } from "../../services/aiService";
 import {
   chatQuestions,
   products,
@@ -39,6 +40,14 @@ export function HomePage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMode, setChatMode] = useState<"conversation" | "recommendation">("conversation");
   const [chatInput, setChatInput] = useState("");
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [chatSessionId] = useState(() => {
+    const saved = sessionStorage.getItem("kalerose-chat-session-id");
+    if (saved) return saved;
+    const newId = `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    sessionStorage.setItem("kalerose-chat-session-id", newId);
+    return newId;
+  });
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 1,
@@ -248,54 +257,9 @@ export function HomePage() {
     setChatMode("recommendation");
   };
 
-  const getChatResponse = (question: string) => {
-    const message = question.toLowerCase();
-
-    if (
-      message.includes("rekomendasi") ||
-      message.includes("pilih") ||
-      message.includes("carikan")
-    ) {
-      return 'Tentu. Saya bisa memilihkan rangkaian berdasarkan penerima, momen, warna, dan budget. Pilih "Carikan bunga untuk saya" di bawah untuk memulai.';
-    }
-    if (message.includes("harga") || message.includes("budget") || message.includes("berapa")) {
-      return "Koleksi katalog Kalerose saat ini mulai dari Rp395.000. Untuk kebutuhan dan budget khusus, tim florist juga dapat menyesuaikan ukuran serta komposisi melalui custom order.";
-    }
-    if (
-      message.includes("same-day") ||
-      message.includes("delivery") ||
-      message.includes("kirim") ||
-      message.includes("antar")
-    ) {
-      return "Same-day delivery tersedia untuk wilayah Surabaya dan sekitarnya, mengikuti stok bunga dan slot pengiriman hari itu. Sebaiknya konfirmasi lebih awal melalui WhatsApp.";
-    }
-    if (
-      message.includes("lokasi") ||
-      message.includes("alamat") ||
-      message.includes("dimana") ||
-      message.includes("di mana")
-    ) {
-      return "Kalerose berada di Jl. Raya Gubeng No. 47, No. 316 Space, Gubeng, Surabaya. Kami buka setiap hari pukul 08.00–21.00 WIB.";
-    }
-    if (message.includes("custom") || message.includes("khusus")) {
-      return "Bisa. Untuk custom order, ceritakan momen, referensi warna, bunga favorit, serta budget Anda. Tim kami akan membantu menyusun konsep dan memberikan estimasi sebelum rangkaian dibuat.";
-    }
-    if (message.includes("workshop") || message.includes("kelas")) {
-      return "Kalerose mengadakan flower class dan botanical workshop di Surabaya. Jadwal dan form registrasi tersedia di bagian Events pada website ini.";
-    }
-    if (message.includes("jam") || message.includes("buka")) {
-      return "Kalerose buka setiap hari pukul 08.00–21.00 WIB.";
-    }
-    if (message.includes("pesan") || message.includes("order") || message.includes("whatsapp")) {
-      return "Anda dapat memesan produk melalui tombol WhatsApp pada setiap kartu katalog. Untuk rangkaian khusus, pilih Custom Order agar tim florist dapat membantu secara personal.";
-    }
-
-    return "Saya belum menemukan jawaban yang paling tepat untuk pertanyaan itu. Coba tanyakan tentang rekomendasi bunga, harga, same-day delivery, lokasi, workshop, atau custom order.";
-  };
-
-  const sendChatMessage = (question: string) => {
+  const sendChatMessage = async (question: string) => {
     const trimmedQuestion = question.trim();
-    if (!trimmedQuestion) return;
+    if (!trimmedQuestion || isChatLoading) return;
 
     if (trimmedQuestion === "Carikan bunga untuk saya") {
       setChatMessages((current) => [
@@ -307,12 +271,53 @@ export function HomePage() {
       return;
     }
 
-    setChatMessages((current) => [
-      ...current,
-      { id: Date.now(), sender: "user", text: trimmedQuestion },
-      { id: Date.now() + 1, sender: "bot", text: getChatResponse(trimmedQuestion) },
-    ]);
+    const userMessage: ChatMessage = {
+      id: Date.now(),
+      sender: "user",
+      text: trimmedQuestion,
+    };
+
+    setChatMessages((current) => [...current, userMessage]);
     setChatInput("");
+    setIsChatLoading(true);
+
+    try {
+      const response = await aiService.sendMessage({
+        session_id: chatSessionId,
+        message: trimmedQuestion,
+      });
+
+      const aiData = response?.data ?? response;
+      const botReply =
+        aiData?.reply ||
+        "Maaf, saya belum bisa memproses pesan tersebut. Silakan coba lagi.";
+      const whatsappUrl =
+        aiData?.needs_whatsapp_redirect === false
+          ? null
+          : aiData?.whatsapp_url || null;
+
+      setChatMessages((current) => [
+        ...current,
+        {
+          id: Date.now() + 1,
+          sender: "bot",
+          text: botReply,
+          whatsappUrl,
+        },
+      ]);
+    } catch (error) {
+      console.error("Gagal menghubungi AI Chatbot:", error);
+      setChatMessages((current) => [
+        ...current,
+        {
+          id: Date.now() + 1,
+          sender: "bot",
+          text: "Maaf, layanan Floral Assistant sedang tidak dapat dihubungi. Pastikan server backend dan AI aktif, lalu coba lagi.",
+        },
+      ]);
+    } finally {
+      setIsChatLoading(false);
+    }
   };
 
   const submitChatMessage = (event: FormEvent<HTMLFormElement>) => {
@@ -332,7 +337,7 @@ export function HomePage() {
 
   const chatWhatsAppMessage = (product: Product) =>
     encodeURIComponent(
-      `Halo Kalerose, saya tertarik dengan ${product.name} (${rupiah(product.price)}). Boleh dibantu info ketersediaan dan pengirimannya?`
+      `Halo Kalerose, saya tertarik dengan ${product.name} (${rupiah.format(product.price)}). Boleh dibantu info ketersediaan dan pengirimannya?`
     );
 
   return (
@@ -349,8 +354,8 @@ export function HomePage() {
         chatRecommendations,
         chatInput,
         setChatInput,
+        isChatLoading,
         answerChatQuestion,
-        startChatRecommendation,
         sendChatMessage,
         submitChatMessage,
         restartChat,

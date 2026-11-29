@@ -1,13 +1,15 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import kaleroseLogo from "../../assets/kalerose-logo-white.png";
 import { adminNavigate } from "../../components/admin/AdminUI";
+import { authService, type AuthUser } from "../../services/authService";
 
 type Division = "Florist" | "Admin WA" | "Event Planner" | "Content Creator";
 
 type AdminAccount = {
-  id: number;
+  id: string;
   name: string;
-  division: Division;
+  division: string;
+  role: "admin" | "superadmin";
   email: string;
   created: string;
 };
@@ -16,58 +18,59 @@ type AccountsManagePageProps = {
   onLogout?: () => void;
 };
 
-const initialAdmins: AdminAccount[] = [
-  {
-    id: 1,
-    name: "Sophia Bennett",
-    division: "Florist",
-    email: "sophia@kalerose.com",
-    created: "12 Mar 2025",
-  },
-  {
-    id: 2,
-    name: "Marcus Chen",
-    division: "Admin WA",
-    email: "marcus@kalerose.com",
-    created: "28 Feb 2025",
-  },
-  {
-    id: 3,
-    name: "Elena Rodriguez",
-    division: "Event Planner",
-    email: "elena@kalerose.com",
-    created: "14 Feb 2025",
-  },
-  {
-    id: 4,
-    name: "Nadia Wilson",
-    division: "Content Creator",
-    email: "nadia@kalerose.com",
-    created: "06 Jan 2025",
-  },
-  {
-    id: 5,
-    name: "Oliver Grant",
-    division: "Florist",
-    email: "oliver@kalerose.com",
-    created: "19 Dec 2024",
-  },
-];
-
 const divisions: Division[] = ["Florist", "Admin WA", "Event Planner", "Content Creator"];
 
 function initials(name: string) {
   return name
-    .split(" ")
-    .map((part) => part[0])
+    .trim()
+    .split(/\s+/)
+    .map((part) => part[0]?.toUpperCase() || "")
     .slice(0, 2)
     .join("");
+}
+
+function formatCreatedDate(dateStr?: string) {
+  if (!dateStr) return "-";
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function mapUserToAccount(user: AuthUser): AdminAccount {
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    division:
+      user.division || (user.role === "superadmin" ? "Super Admin" : "Florist"),
+    email: user.email,
+    created: formatCreatedDate(user.created_at),
+  };
+}
+
+function getLoggedInUser(): AuthUser | null {
+  const raw = window.sessionStorage.getItem("kalerose-user");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as AuthUser;
+  } catch {
+    return null;
+  }
 }
 
 export default function AccountsManagePage({
   onLogout = () => adminNavigate("/admin/login"),
 }: AccountsManagePageProps) {
-  const [admins, setAdmins] = useState<AdminAccount[]>(initialAdmins);
+  const currentUser = useMemo(() => getLoggedInUser(), []);
+  const [admins, setAdmins] = useState<AdminAccount[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [modalError, setModalError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"All" | Division>("All");
   const [isModalOpen, setModalOpen] = useState(false);
@@ -81,6 +84,25 @@ export default function AccountsManagePage({
     password: "",
   });
 
+  async function loadAdmins() {
+    setIsLoading(true);
+    setErrorMessage("");
+    try {
+      const users = await authService.getAdmins();
+      setAdmins(users.map(mapUserToAccount));
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Gagal memuat daftar akun admin.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAdmins();
+  }, []);
+
   const filteredAdmins = useMemo(() => {
     const term = search.toLowerCase().trim();
     return admins.filter(
@@ -92,14 +114,15 @@ export default function AccountsManagePage({
     );
   }, [admins, filter, search]);
 
-  function flash(message: string) {
+  function flash(message: string, duration = 4500) {
     setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+    window.setTimeout(() => setNotice(""), duration);
   }
 
   function closeModal() {
     setModalOpen(false);
     setShowPassword(false);
+    setModalError("");
   }
 
   function generatePassword() {
@@ -107,29 +130,65 @@ export default function AccountsManagePage({
     setShowPassword(true);
   }
 
-  function createAdmin(event: FormEvent) {
+  async function createAdmin(event: FormEvent) {
     event.preventDefault();
-    const now = new Date();
-    const created = now.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-    setAdmins([
-      {
-        id: Date.now(),
-        name: form.name,
-        division: form.division as Division,
-        email: form.email,
-        created,
-      },
-      ...admins,
-    ]);
-    const createdName = form.name;
-    setForm({ name: "", division: "", email: "", password: "" });
-    closeModal();
-    flash(`Account created for ${createdName}`);
+    setModalError("");
+    setIsSubmitting(true);
+
+    try {
+      const created = await authService.createAdmin({
+        name: form.name.trim(),
+        division: form.division,
+        email: form.email.trim(),
+        password: form.password,
+      });
+
+      setAdmins((prev) => [mapUserToAccount(created), ...prev]);
+      const createdName = created.name;
+      setForm({ name: "", division: "", email: "", password: "" });
+      closeModal();
+      flash(`Account created for ${createdName}`);
+    } catch (err) {
+      setModalError(
+        err instanceof Error ? err.message : "Gagal membuat akun admin.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
+
+  async function handleResetPassword(admin: AdminAccount) {
+    try {
+      const res = await authService.resetAdminPassword(admin.id);
+      flash(
+        `Password ${admin.name} direset ke: ${res.temporaryPassword}`,
+        8000,
+      );
+    } catch (err) {
+      flash(
+        err instanceof Error ? err.message : "Gagal mereset password.",
+      );
+    }
+  }
+
+  async function handleDeleteAdmin(admin: AdminAccount) {
+    const confirmed = window.confirm(
+      `Hapus akun ${admin.name} (${admin.email})?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      await authService.deleteAdmin(admin.id);
+      setAdmins((prev) => prev.filter((item) => item.id !== admin.id));
+      flash(`${admin.name} was removed`);
+    } catch (err) {
+      flash(
+        err instanceof Error ? err.message : "Gagal menghapus akun admin.",
+      );
+    }
+  }
+
+  const displayName = currentUser?.name || "Amelia Rose";
 
   return (
     <div className="min-h-screen bg-[#F9F5F0] text-black">
@@ -231,10 +290,10 @@ export default function AccountsManagePage({
 
           <div className="flex items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#FCFAF7] px-3 py-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1A3C34] text-xs font-bold text-white">
-              AR
+              {initials(displayName)}
             </div>
             <div>
-              <div className="text-sm font-semibold">Amelia Rose</div>
+              <div className="text-sm font-semibold">{displayName}</div>
               <div className="mt-0.5 text-[11px] text-[#77736F]">Super Admin</div>
             </div>
           </div>
@@ -304,6 +363,12 @@ export default function AccountsManagePage({
               </div>
             </div>
 
+            {errorMessage && (
+              <div className="border-b border-[#E5B4BC] bg-[#FAF0F1] px-6 py-3 text-sm text-[#6B1D2F]">
+                {errorMessage}
+              </div>
+            )}
+
             {/* Table */}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[700px] border-collapse text-left">
@@ -317,55 +382,67 @@ export default function AccountsManagePage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ECE8E2]">
-                  {filteredAdmins.map((admin) => (
-                    <tr key={admin.id} className="group transition hover:bg-[#FCFAF7]">
-                      <td className="px-6 py-[18px]">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EFEB] text-[11px] font-bold text-[#1A3C34]">
-                            {initials(admin.name)}
-                          </div>
-                          <span className="text-sm font-semibold">{admin.name}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-[18px]">
-                        <span className="inline-flex rounded border border-[#D6DED9] bg-[#F2F6F3] px-2.5 py-1 text-[11px] font-medium text-[#31564B]">
-                          {admin.division}
-                        </span>
-                      </td>
-                      <td className="px-5 py-[18px] text-sm text-[#55524F]">{admin.email}</td>
-                      <td className="px-5 py-[18px] text-sm text-[#77736F]">{admin.created}</td>
-                      <td className="px-6 py-[18px]">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => flash(`Password reset link sent to ${admin.email}`)}
-                            className="h-9 rounded-md border border-[#BFB9B2] px-3.5 text-xs font-semibold text-[#343230] transition hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
-                          >
-                            Reset Password
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdmins(admins.filter((item) => item.id !== admin.id));
-                              flash(`${admin.name} was removed`);
-                            }}
-                            className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D9D3CC] text-[#6B1D2F] transition hover:border-[#6B1D2F] hover:bg-[#FAF0F1]"
-                            aria-label={`Delete ${admin.name}`}
-                          >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
-                              <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredAdmins.length === 0 && (
+                  {isLoading ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-14 text-center text-sm text-[#77736F]">
-                        No admin accounts match your search.
+                        Loading admin accounts...
                       </td>
                     </tr>
+                  ) : (
+                    <>
+                      {filteredAdmins.map((admin) => {
+                        const isSelf = currentUser?.id === admin.id;
+                        return (
+                          <tr key={admin.id} className="group transition hover:bg-[#FCFAF7]">
+                            <td className="px-6 py-[18px]">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EFEB] text-[11px] font-bold text-[#1A3C34]">
+                                  {initials(admin.name)}
+                                </div>
+                                <span className="text-sm font-semibold">{admin.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-[18px]">
+                              <span className="inline-flex rounded border border-[#D6DED9] bg-[#F2F6F3] px-2.5 py-1 text-[11px] font-medium text-[#31564B]">
+                                {admin.division}
+                              </span>
+                            </td>
+                            <td className="px-5 py-[18px] text-sm text-[#55524F]">{admin.email}</td>
+                            <td className="px-5 py-[18px] text-sm text-[#77736F]">{admin.created}</td>
+                            <td className="px-6 py-[18px]">
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetPassword(admin)}
+                                  className="h-9 rounded-md border border-[#BFB9B2] px-3.5 text-xs font-semibold text-[#343230] transition hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+                                >
+                                  Reset Password
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSelf}
+                                  onClick={() => handleDeleteAdmin(admin)}
+                                  className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D9D3CC] text-[#6B1D2F] transition hover:border-[#6B1D2F] hover:bg-[#FAF0F1] disabled:cursor-not-allowed disabled:opacity-40"
+                                  aria-label={`Delete ${admin.name}`}
+                                  title={isSelf ? "Tidak bisa menghapus akun sendiri" : `Delete ${admin.name}`}
+                                >
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+                                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredAdmins.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-6 py-14 text-center text-sm text-[#77736F]">
+                            No admin accounts match your search.
+                          </td>
+                        </tr>
+                      )}
+                    </>
                   )}
                 </tbody>
               </table>
@@ -428,6 +505,12 @@ export default function AccountsManagePage({
 
             <form onSubmit={createAdmin}>
               <div className="space-y-5 px-6 py-5 sm:px-7 sm:py-6">
+                {modalError && (
+                  <div className="rounded-md border border-[#E5B4BC] bg-[#FAF0F1] px-3.5 py-2.5 text-xs text-[#6B1D2F]">
+                    {modalError}
+                  </div>
+                )}
+
                 <div>
                   <label htmlFor="full-name" className="mb-2 block text-xs font-semibold">
                     Full Name
@@ -545,9 +628,10 @@ export default function AccountsManagePage({
                 </button>
                 <button
                   type="submit"
-                  className="h-10 rounded-md bg-[#6B1D2F] px-5 text-sm font-semibold text-white transition hover:bg-[#571625]"
+                  disabled={isSubmitting}
+                  className="h-10 rounded-md bg-[#6B1D2F] px-5 text-sm font-semibold text-white transition hover:bg-[#571625] disabled:opacity-50"
                 >
-                  Create Account
+                  {isSubmitting ? "Creating..." : "Create Account"}
                 </button>
               </div>
             </form>

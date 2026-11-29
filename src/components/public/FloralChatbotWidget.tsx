@@ -1,5 +1,6 @@
-﻿import type { FormEvent } from "react";
+﻿import { useEffect, useRef, type FormEvent } from "react";
 import { Arrow, FloralChatIcon } from "./Icons";
+import { FormattedChatText } from "./FormattedChatText";
 import {
   suggestedChatQuestions,
   chatQuestions,
@@ -8,6 +9,8 @@ import {
   type ChatMessage,
   type ChatAnswers,
 } from "../../data/kaleroseData";
+
+const WA_NUMBER = import.meta.env.VITE_WA_NUMBER || "6285174140768";
 
 interface FloralChatbotWidgetProps {
   chatOpen: boolean;
@@ -19,6 +22,7 @@ interface FloralChatbotWidgetProps {
   chatAnswers: ChatAnswers;
   chatRecommendations: Product[];
   chatInput: string;
+  isChatLoading: boolean;
   setChatInput: (value: string) => void;
   answerChatQuestion: (value: string) => void;
   sendChatMessage: (question: string) => void;
@@ -39,6 +43,7 @@ export function FloralChatbotWidget({
   chatAnswers,
   chatRecommendations,
   chatInput,
+  isChatLoading,
   setChatInput,
   answerChatQuestion,
   sendChatMessage,
@@ -48,6 +53,15 @@ export function FloralChatbotWidget({
   goToPreviousChatQuestion,
   chatWhatsAppMessage,
 }: FloralChatbotWidgetProps) {
+  // Auto-scroll ke pesan terbaru
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+  if (chatOpen && chatMode === "conversation") {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }
+  }, [chatMessages, isChatLoading, chatOpen, chatMode]);
+  
   return (
     <>
       {chatOpen && (
@@ -120,17 +134,36 @@ export function FloralChatbotWidget({
                             <FloralChatIcon />
                           </span>
                         )}
-                        <p
+                        <div
                           className={`max-w-[82%] px-4 py-3 text-xs leading-6 sm:max-w-[72%] sm:px-5 ${
                             message.sender === "user"
                               ? "bg-[#6B1D2F] text-white"
-                              : "border border-black/10 bg-white text-black/65"
+                              : "border border-black/10 bg-white text-black/75"
                           }`}
                         >
-                          {message.text}
-                        </p>
+                          {message.sender === "bot" ? (
+                            <FormattedChatText text={message.text} whatsappUrl={message.whatsappUrl} />                          
+                          ): 
+                          (
+                            <p>{message.text}</p>
+                          )}
+                        </div>
                       </div>
                     ))}
+
+                    {isChatLoading && (
+                      <div className="flex gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1A3C34] text-white">
+                          <FloralChatIcon />
+                        </span>
+                        <div className="border border-black/10 bg-white px-4 py-3 text-xs text-black/50">
+                          Floral Assistant sedang mengetik...
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Penanda untuk auto-scroll */}
+                    <div ref={bottomRef} />
 
                     <div className="pt-3">
                       <p className="mb-3 text-[8px] uppercase tracking-[0.16em] text-black/35">
@@ -139,11 +172,12 @@ export function FloralChatbotWidget({
                       <div className="flex flex-wrap gap-2">
                         {suggestedChatQuestions.map((question) => (
                           <button
-                            className={`border px-3 py-2 text-left text-[9px] leading-4 tracking-[0.05em] transition-colors ${
+                            className={`border px-3 py-2 text-left text-[9px] leading-4 tracking-[0.05em] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                               question === "Carikan bunga untuk saya"
                                 ? "border-[#6B1D2F] bg-[#6B1D2F] text-white hover:bg-[#511323]"
                                 : "border-black/15 bg-white hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
                             }`}
+                            disabled={isChatLoading}
                             key={question}
                             onClick={() => sendChatMessage(question)}
                             type="button"
@@ -173,7 +207,7 @@ export function FloralChatbotWidget({
                     <button
                       aria-label="Kirim pertanyaan"
                       className="flex size-12 shrink-0 items-center justify-center bg-[#6B1D2F] text-white transition-colors hover:bg-[#511323] disabled:cursor-not-allowed disabled:opacity-40"
-                      disabled={!chatInput.trim()}
+                      disabled={!chatInput.trim() || isChatLoading}
                       type="submit"
                     >
                       <Arrow />
@@ -255,7 +289,7 @@ export function FloralChatbotWidget({
                           </p>
                           <a
                             className="mt-4 flex min-h-11 items-center justify-between gap-3 border border-[#6B1D2F] px-3 py-2 text-[8px] uppercase leading-4 tracking-[0.11em] text-[#6B1D2F] transition-colors hover:bg-[#6B1D2F] hover:text-white sm:mt-auto"
-                            href={`https://wa.me/6285174140768?text=${chatWhatsAppMessage(product)}`}
+                            href={`https://wa.me/${WA_NUMBER}?text=${chatWhatsAppMessage(product)}`}
                             rel="noreferrer"
                             target="_blank"
                           >
@@ -306,7 +340,7 @@ export function FloralChatbotWidget({
                         onClick={returnToConversation}
                         type="button"
                       >
-                        &larr; Kembali ke chat
+                        &larr; Kembali ke Chat
                       </button>
                     ) : (
                       <button

@@ -1,19 +1,35 @@
 import { FormEvent, useState } from "react";
 import { Icon } from "../../components/admin/AdminIcons";
 import { Logo, adminNavigate } from "../../components/admin/AdminUI";
+import { authService, type AuthSession } from "../../services/authService";
 import "../../styles/admin.css";
 
 export default function AdminLoginPage({
   onLogin,
 }: {
-  onLogin: (email: string) => void;
+  onLogin: (session: AuthSession) => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("admin@kalerose.com");
+  const [password, setPassword] = useState("kalerose");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    onLogin(email);
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const session = await authService.login(email.trim(), password);
+      onLogin(session);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Email atau password salah.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -27,9 +43,27 @@ export default function AdminLoginPage({
           <h1>Welcome back</h1>
           <p>Sign in to manage Kalerose events and operations.</p>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: "16px",
+              padding: "10px 14px",
+              borderRadius: "6px",
+              backgroundColor: "#FAF0F1",
+              border: "1px solid #E5B4BC",
+              color: "#6B1D2F",
+              fontSize: "13px",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
         <form onSubmit={submit}>
           <label>
-            Email or Username
+            Email
             <div className="input-with-icon">
               <Icon name="mail" size={18} />
               <input
@@ -37,7 +71,8 @@ export default function AdminLoginPage({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
+                placeholder="admin@kalerose.com"
+                disabled={isLoading}
               />
             </div>
           </label>
@@ -48,10 +83,15 @@ export default function AdminLoginPage({
               <input
                 required
                 type={showPassword ? "text" : "password"}
-                defaultValue="kalerose"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
+                disabled={isLoading}
               />
-              <button type="button" onClick={() => setShowPassword((value) => !value)}>
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+              >
                 <Icon name="eye" size={18} />
               </button>
             </div>
@@ -63,8 +103,8 @@ export default function AdminLoginPage({
             </label>
             <button type="button">Forgot password?</button>
           </div>
-          <button className="login-button" type="submit">
-            Login to Dashboard
+          <button className="login-button" type="submit" disabled={isLoading}>
+            {isLoading ? "Signing in..." : "Login to Dashboard"}
           </button>
         </form>
         <div className="auth-divider">
