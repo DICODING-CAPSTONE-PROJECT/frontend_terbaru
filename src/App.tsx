@@ -1,24 +1,46 @@
 ﻿import { useEffect, useState } from "react";
 import { adminNavigate } from "./components/admin/AdminUI";
-import AdminLayout from "./layouts/AdminLayout";
-import AdminLoginPage from "./pages/admin/AdminLoginPage";
-import AdminRegisterPage from "./pages/admin/AdminRegisterPage";
-import DashboardPage from "./pages/admin/DashboardPage";
-import EventsManagePage from "./pages/admin/EventsManagePage";
-import ParticipantsPage from "./pages/admin/ParticipantsPage";
-import ProductsManagePage from "./pages/admin/ProductsManagePage";
-import SalesReportPage from "./pages/admin/SalesReportPage";
 import { HomePage } from "./pages/public/HomePage";
 import AccountsManagePage from "./pages/super-admin/AccountsManagePage";
 import type { AuthSession } from "./services/authService";
 
+import DashboardAdminDS from "./pages/admin/demo";
+import "./pages/admin/styles.css";
+
+function normalizeRole(rawRole: unknown): "admin" | "superadmin" | null {
+  if (typeof rawRole !== "string") return null;
+  const cleaned = rawRole.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (cleaned === "superadmin") return "superadmin";
+  if (cleaned === "admin") return "admin";
+  return null;
+}
+
 function getStoredAuth(): AuthSession | null {
+  const backendRaw = window.sessionStorage.getItem("kalerose_backend_session");
+  if (backendRaw) {
+    try {
+      const parsed = JSON.parse(backendRaw) as AuthSession;
+      const role = normalizeRole(parsed?.user?.role);
+      if (parsed?.token && role) {
+        return {
+          ...parsed,
+          user: { ...parsed.user, role },
+        };
+      }
+    } catch {
+      // Lanjut cek kunci fallback
+    }
+  }
+
   const token = window.sessionStorage.getItem("kalerose-token");
   const rawUser = window.sessionStorage.getItem("kalerose-user");
   if (!token || !rawUser) return null;
 
   try {
-    return { token, user: JSON.parse(rawUser) };
+    const parsedUser = JSON.parse(rawUser);
+    const role = normalizeRole(parsedUser?.role);
+    if (!role) return null;
+    return { token, user: { ...parsedUser, role } };
   } catch {
     return null;
   }
@@ -29,78 +51,52 @@ export function App() {
   const [auth, setAuth] = useState<AuthSession | null>(() => getStoredAuth());
 
   useEffect(() => {
-    const updatePath = () => setPath(window.location.pathname);
-    window.addEventListener("popstate", updatePath);
-    return () => window.removeEventListener("popstate", updatePath);
+    const syncState = () => {
+      setPath(window.location.pathname);
+      setAuth(getStoredAuth());
+    };
+
+    window.addEventListener("popstate", syncState);
+    window.addEventListener("kalerose:auth-changed", syncState);
+    window.addEventListener("storage", syncState);
+    return () => {
+      window.removeEventListener("popstate", syncState);
+      window.removeEventListener("kalerose:auth-changed", syncState);
+      window.removeEventListener("storage", syncState);
+    };
   }, []);
 
-  const role = auth?.user.role ?? null;
+  const role = auth?.user?.role ?? null;
 
-  const handleLogin = (session: AuthSession) => {
-    window.sessionStorage.setItem("kalerose-token", session.token);
-    window.sessionStorage.setItem("kalerose-user", JSON.stringify(session.user));
-    window.sessionStorage.setItem("kalerose-role", session.user.role);
-    setAuth(session);
-
-    if (session.user.role === "superadmin") {
-      adminNavigate("/super-admin/accounts");
-    } else {
-      adminNavigate("/admin/dashboard");
+  // Jika superadmin baru saja login di /admin atau /admin/login, arahkan otomatis ke /super-admin
+  useEffect(() => {
+    if (role === "superadmin" && (path === "/admin" || path === "/admin/login")) {
+      window.history.replaceState({}, "", "/super-admin");
+      setPath("/super-admin");
     }
-  };
+  }, [role, path]);
 
   const handleLogout = () => {
+    window.sessionStorage.removeItem("kalerose_backend_session");
     window.sessionStorage.removeItem("kalerose-token");
     window.sessionStorage.removeItem("kalerose-user");
     window.sessionStorage.removeItem("kalerose-role");
     setAuth(null);
+    window.dispatchEvent(new Event("kalerose:auth-changed"));
     adminNavigate("/admin/login");
   };
 
   // Route Guard untuk Super Admin
   if (path === "/super-admin" || path === "/super-admin/accounts") {
     if (!auth || role !== "superadmin") {
-      return <AdminLoginPage onLogin={handleLogin} />;
+      return <DashboardAdminDS />;
     }
     return <AccountsManagePage onLogout={handleLogout} />;
   }
 
-  // Halaman Login & Register
-  if (path === "/admin" || path === "/admin/login") {
-    return <AdminLoginPage onLogin={handleLogin} />;
-  }
-
-  if (path === "/admin/register") {
-    return (
-      <AdminRegisterPage
-        onRegister={() => {
-          adminNavigate("/admin/login");
-        }}
-      />
-    );
-  }
-
-  // Route Guard untuk Staff Admin (Super Admin juga bisa mengakses dashboard operasional)
-  if (path.startsWith("/admin/")) {
-    if (!auth || !role) {
-      return <AdminLoginPage onLogin={handleLogin} />;
-    }
-
-    return (
-      <AdminLayout path={path} onLogout={handleLogout}>
-        {path === "/admin/events" ? (
-          <EventsManagePage />
-        ) : path === "/admin/participants" ? (
-          <ParticipantsPage />
-        ) : path === "/admin/products" ? (
-          <ProductsManagePage />
-        ) : path === "/admin/reports" ? (
-          <SalesReportPage />
-        ) : (
-          <DashboardPage />
-        )}
-      </AdminLayout>
-    );
+  // Semua rute /admin ditangani oleh Dashboard DS
+  if (path === "/admin" || path.startsWith("/admin/")) {
+    return <DashboardAdminDS />;
   }
 
   return <HomePage />;

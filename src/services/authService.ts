@@ -1,5 +1,5 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api/v1";
+const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
+const API_BASE_URL = RAW_BASE_URL.endsWith("/api/v1") ? RAW_BASE_URL : `${RAW_BASE_URL}/api/v1`;
 
 export interface AuthUser {
   id: string;
@@ -15,8 +15,22 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+function getStoredToken(): string | null {
+  const direct = window.sessionStorage.getItem("kalerose-token");
+  if (direct) return direct;
+
+  const backendRaw = window.sessionStorage.getItem("kalerose_backend_session");
+  if (!backendRaw) return null;
+  try {
+    const parsed = JSON.parse(backendRaw) as { token?: string };
+    return parsed?.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function getAuthHeaders(): HeadersInit {
-  const token = window.sessionStorage.getItem("kalerose-token");
+  const token = getStoredToken();
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

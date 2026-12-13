@@ -6,6 +6,8 @@ interface EventRegisterModalProps {
   eventModalOpen: boolean;
   setEventModalOpen: (open: boolean) => void;
   registrationSubmitted: boolean;
+  isRegistering?: boolean;
+  registrationError?: string | null;
   submitEventRegistration: (event: FormEvent<HTMLFormElement>) => void;
   selectedEvent: string;
   setSelectedEvent: (eventTitle: string) => void;
@@ -15,6 +17,8 @@ export function EventRegisterModal({
   eventModalOpen,
   setEventModalOpen,
   registrationSubmitted,
+  isRegistering = false,
+  registrationError = null,
   submitEventRegistration,
   selectedEvent,
   setSelectedEvent,
@@ -195,12 +199,25 @@ export function EventRegisterModal({
                 </span>
               </label>
 
+              {registrationError && (
+                <p
+                  className="border border-[#6B1D2F]/30 bg-[#6B1D2F]/10 px-4 py-3 text-xs text-[#6B1D2F] sm:col-span-2"
+                  role="alert"
+                >
+                  Registrasi gagal disimpan: {registrationError}
+                </p>
+              )}
+
               <div className="flex flex-col gap-4 border-t border-black/15 pt-7 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-[10px] leading-5 text-black/45">
                   * Wajib diisi &middot; Data hanya digunakan untuk registrasi
                 </p>
-                <button className="button-primary shrink-0" type="submit">
-                  Kirim Registrasi <Arrow />
+                <button
+                  className="button-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={isRegistering}
+                  type="submit"
+                >
+                  {isRegistering ? "Mengirim..." : "Kirim Registrasi"} <Arrow />
                 </button>
               </div>
             </form>

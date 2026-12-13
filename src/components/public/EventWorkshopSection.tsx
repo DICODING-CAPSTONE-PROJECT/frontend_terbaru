@@ -1,10 +1,84 @@
-﻿import { Arrow } from "./Icons";
+﻿﻿import { useEffect, useState } from "react";
+import { Arrow } from "./Icons";
 import { workshops, eventMoments } from "../../data/kaleroseData";
 
 interface EventWorkshopSectionProps {
   openEventRegistration: (eventTitle: string) => void;
   activeMoment: number;
   setActiveMoment: React.Dispatch<React.SetStateAction<number>>;
+}
+
+function parseWorkshopDate(dateLabel: string): number {
+  const parsed = Date.parse(`${dateLabel} 10:00:00 GMT+0700`);
+  if (!Number.isNaN(parsed)) return parsed;
+  const fallback = Date.parse(dateLabel);
+  return Number.isNaN(fallback) ? Date.now() : fallback;
+}
+
+function EventCountdownBadge({ dateLabel }: { dateLabel: string }) {
+  const calculateTimeLeft = () => {
+    const targetTime = parseWorkshopDate(dateLabel);
+    const difference = targetTime - Date.now();
+
+    if (difference <= 0) {
+      return { days: 0, hours: 0, minutes: 0, isStarted: true };
+    }
+
+    return {
+      days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+      hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
+      minutes: Math.floor((difference / (1000 * 60)) % 60),
+      isStarted: false,
+    };
+  };
+
+  const [timeLeft, setTimeLeft] = useState(calculateTimeLeft);
+
+  useEffect(() => {
+    setTimeLeft(calculateTimeLeft());
+    const timer = window.setInterval(() => {
+      setTimeLeft(calculateTimeLeft());
+    }, 30000);
+
+    return () => window.clearInterval(timer);
+  }, [dateLabel]);
+
+  if (timeLeft.isStarted) {
+    return (
+      <div className="absolute bottom-3 right-3 border border-white/15 bg-[#1A3C34]/95 px-3.5 py-2.5 text-white shadow-lg backdrop-blur-sm">
+        <p className="text-[8px] uppercase tracking-[0.18em] text-white/80">
+          Workshop Started
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute bottom-3 right-3 border border-white/15 bg-[#1A3C34]/95 px-3.5 py-3 text-white shadow-lg backdrop-blur-sm">
+      <p className="text-[7px] uppercase tracking-[0.2em] text-white/70">
+        Starts in
+      </p>
+      <div className="mt-2 flex items-center gap-1.5 sm:gap-2">
+        {[
+          { value: String(timeLeft.days), label: "Hari" },
+          { value: String(timeLeft.hours).padStart(2, "0"), label: "Jam" },
+          { value: String(timeLeft.minutes).padStart(2, "0"), label: "Menit" },
+        ].map((item) => (
+          <div
+            className="min-w-[42px] border border-white/15 bg-white/10 px-2 py-1.5 text-center sm:min-w-[46px]"
+            key={item.label}
+          >
+            <p className="font-serif text-sm leading-none sm:text-base">
+              {item.value}
+            </p>
+            <p className="mt-1 text-[6px] uppercase tracking-[0.16em] text-white/65">
+              {item.label}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function EventWorkshopSection({
@@ -48,13 +122,14 @@ export function EventWorkshopSection({
               onClick={() => openEventRegistration(event.title)}
               type="button"
             >
-              <div className="aspect-[16/10] w-full shrink-0 overflow-hidden">
+              <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden">
                 <img
                   className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
                   src={event.image}
                   alt={event.alt}
                   loading="lazy"
                 />
+                <EventCountdownBadge dateLabel={event.date} />
               </div>
               <div className="flex w-full flex-1 items-start justify-between gap-4 px-1 pb-1 pt-5 md:px-2">
                 <div>
