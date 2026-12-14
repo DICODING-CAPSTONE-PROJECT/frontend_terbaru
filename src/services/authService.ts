@@ -15,6 +15,87 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export function normalizeAuthRole(rawRole: unknown): "admin" | "superadmin" | null {
+  if (typeof rawRole !== "string") return null;
+  const cleaned = rawRole.trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (cleaned === "superadmin") return "superadmin";
+  if (cleaned === "admin") return "admin";
+  return null;
+}
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isJwtExpired(token: string): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload || typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+    return false;
+  }
+  return payload.exp < Math.floor(Date.now() / 1000);
+}
+
+export function clearAuthSession(): void {
+  window.sessionStorage.removeItem("kalerose_backend_session");
+  window.sessionStorage.removeItem("kalerose-token");
+  window.sessionStorage.removeItem("kalerose-user");
+  window.sessionStorage.removeItem("kalerose-role");
+  window.sessionStorage.removeItem("kalerose_jwt_token");
+  window.dispatchEvent(new Event("kalerose:auth-changed"));
+}
+
+export function getVerifiedStoredAuth(): AuthSession | null {
+  const backendRaw = window.sessionStorage.getItem("kalerose_backend_session");
+  if (backendRaw) {
+    try {
+      const parsed = JSON.parse(backendRaw) as AuthSession;
+      const role = normalizeAuthRole(parsed?.user?.role);
+      if (parsed?.token && role) {
+        if (isJwtExpired(parsed.token)) {
+          clearAuthSession();
+          return null;
+        }
+        return {
+          ...parsed,
+          user: { ...parsed.user, role },
+        };
+      }
+    } catch {
+      // Lanjut cek kunci fallback
+    }
+  }
+
+  const token = window.sessionStorage.getItem("kalerose-token");
+  const rawUser = window.sessionStorage.getItem("kalerose-user");
+  if (!token || !rawUser) return null;
+
+  if (isJwtExpired(token)) {
+    clearAuthSession();
+    return null;
+  }
+
+  try {
+    const parsedUser = JSON.parse(rawUser);
+    const role = normalizeAuthRole(parsedUser?.role);
+    if (!role) return null;
+    return { token, user: { ...parsedUser, role } };
+  } catch {
+    return null;
+  }
+}
+
 function getStoredToken(): string | null {
   const direct = window.sessionStorage.getItem("kalerose-token");
   if (direct) return direct;
@@ -29,7 +110,7 @@ function getStoredToken(): string | null {
   }
 }
 
-function getAuthHeaders(): HeadersInit {
+export function getAuthHeaders(): Record<string, string> {
   const token = getStoredToken();
   return {
     "Content-Type": "application/json",

@@ -5,7 +5,7 @@ import { adminNavigate } from "../../components/admin/AdminUI";
 import { fetchPrivateData, sessionRequest, SESSION_EXPIRED } from "@/services/standalone.service";
 import { getDataSource } from "@/services/dashboard.service";
 import { loginBackend, type BackendSession } from "@/services/backend-api.service";
-
+import "./styles.css";
 const Dashboard = React.lazy(() => import("@/components/ui/dashboard-with-collapsible-sidebar"));
 const BACKEND_SESSION_KEY = "kalerose_backend_session";
 

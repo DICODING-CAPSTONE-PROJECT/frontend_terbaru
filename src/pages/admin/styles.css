@@ -1,6 +1,6 @@
-@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-:root {
+
+.admin-scope {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --brand-black: #000000;
   --brand-white: #ffffff;
@@ -22,7 +22,9 @@
   --neutral-ink: #303b34;
   --radius: 1rem;
 }
-.dark {
+
+.admin-scope.dark,
+.admin-scope .dark {
   color-scheme: dark;
   --background: var(--brand-black);
   --card: #151715;
@@ -39,6 +41,7 @@
   --neutral: #262c28;
   --neutral-ink: #dee7e0;
 }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -53,22 +56,35 @@
   --color-muted-foreground: var(--muted);
   --color-ring: var(--primary);
 }
+
+.admin-scope h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.035em;
+}
+
+.admin-scope p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.admin-scope button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .shell { background: var(--background); color: var(--foreground); }
 .sidebar { width: 4rem; background: var(--sidebar); border-right: 1px solid var(--border); padding: 0 .55rem .65rem; transition: width 180ms ease; }
 .sidebar.expanded { width: 14rem; }
 .brand { min-height: 5.7rem; padding-inline: .17rem; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; }
 .expanded .brand { padding-inline: .6rem; }
 .brand-mark { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: .7rem; background: var(--primary); color: var(--primary-foreground); }
-h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
 .brand-logo { position: relative; width: 100%; height: 4.35rem; overflow: hidden; border-radius: .55rem; background: var(--brand-white); }
 .brand-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); }
-p { color: var(--muted); font-size: .85rem; }
 .nav { padding-top: 1rem; }
 .nav-item { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 2.8rem; padding: .65rem .75rem; border-radius: .65rem; color: var(--muted); font-size: .9rem; white-space: nowrap; overflow: hidden; cursor: pointer; }
 .nav-item svg { flex-shrink: 0; }
 .nav-item:hover, .nav-item.selected { background: var(--accent); color: var(--accent-foreground); }
 .nav-item.selected { font-weight: 650; }
-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .topbar { min-height: 4.4rem; padding-inline: clamp(.9rem, 3vw, 2.5rem); border-bottom: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
 .icon-button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; background: var(--card); border: 1px solid var(--border); border-radius: .65rem; cursor: pointer; }
 .icon-button:hover { color: var(--primary); border-color: var(--primary); }
@@ -96,17 +112,20 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .pill { display: inline-flex; padding: .25rem .55rem; border-radius: 2rem; background: var(--sidebar); color: var(--muted); font-size: .72rem; font-weight: 650; }
 .empty { display: grid; justify-items: center; gap: .55rem; padding-block: 2.5rem; text-align: center; }
 .empty > svg { color: var(--primary); }
+
 @media (max-width: 640px) {
   .sidebar.expanded { width: 8.4rem; }
   .expanded .brand { padding-inline: 0; gap: .32rem; }
   .expanded .nav-item { padding-inline: .35rem; gap: .35rem; font-size: .77rem; }
   .source-row { flex-wrap: wrap; }
 }
-@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
 
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
+}
 
 /* Admin shell adapted from Rosma's styles/admin.css. */
-:root {
+.admin-scope {
   --admin-green: #102f29;
   --admin-burgundy: #6b1d2f;
   --admin-burgundy-hover: #571626;
@@ -123,7 +142,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   --radius: 8px;
 }
 
-.dark {
+.admin-scope.dark,
+.admin-scope .dark {
   --background: #101814;
   --card: #19241f;
   --border: #3b4b43;
@@ -256,6 +276,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .tour-tip { position: fixed; z-index: 30; inset: auto 1rem 1rem auto; width: min(23rem, calc(100vw - 2rem)); max-height: min(65dvh, 24rem); overflow: auto; box-shadow: 0 4px 24px #102f2940; }
 [data-guide-highlight] { outline: 3px solid var(--primary); outline-offset: -3px; }
 .sidebar[data-guide-highlight] { outline-color: var(--admin-dot); }
+
 @media (max-width: 767px) {
   .tour-tip { right: .75rem; width: min(23rem, calc(100vw - 66px)); }
 }
@@ -283,6 +304,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .receipt-print dl div { display: flex; justify-content: space-between; gap: 1rem; }
 .receipt-print { margin-block: .8rem; }
 .receipt-thermal { width: min(80mm, 100%); }
+
 @media print {
   body:has(.receipt-print) #root :not(:has(.receipt-print), .receipt-print, .receipt-print *) { display: none !important; }
   body:has(.receipt-print) :is(#root, .shell, main, .main-content, .store-workspace, .store-panel, .guide-dialog) {

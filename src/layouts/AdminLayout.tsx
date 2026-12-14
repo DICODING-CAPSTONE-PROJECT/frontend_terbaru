@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Icon, IconName } from "../components/admin/AdminIcons";
 import { Logo, adminNavigate } from "../components/admin/AdminUI";
+import { getVerifiedStoredAuth } from "../services/authService";
 import "../styles/admin.css";
 
 const navItems = [
@@ -21,6 +22,9 @@ export default function AdminLayout({
   children: ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const auth = getVerifiedStoredAuth();
+  const isSuperAdmin = auth?.user?.role === "superadmin";
 
   useEffect(() => {
     const toggleSidebar = () => setSidebarOpen((prev) => !prev);
@@ -60,11 +64,34 @@ export default function AdminLayout({
               {path === item.path && <span className="active-dot" />}
             </button>
           ))}
+
+          {/* Conditional Rendering DOM: Hanya dirender jika role sesi adalah superadmin */}
+          {isSuperAdmin && (
+            <>
+              <p className="nav-label" style={{ marginTop: "1.25rem" }}>
+                SUPER ADMIN
+              </p>
+              <button
+                type="button"
+                className={`nav-item ${path === "/super-admin/accounts" ? "active" : ""}`}
+                onClick={() => handleNav("/super-admin/accounts")}
+              >
+                <Icon name="participants" size={19} />
+                <span>Manage Accounts</span>
+              </button>
+            </>
+          )}
         </nav>
         <div className="sidebar-footer">
           <div className="support-note">
-            <span>Need help?</span>
-            <small>Contact Kalerose support</small>
+            <span>{auth?.user?.email || auth?.user?.name || "Admin Session"}</span>
+            <small>
+              {auth
+                ? isSuperAdmin
+                  ? "Role: Super Admin"
+                  : "Role: Staff Admin"
+                : "Contact Kalerose support"}
+            </small>
           </div>
           <button type="button" className="nav-item logout" onClick={onLogout}>
             <Icon name="logout" size={19} />

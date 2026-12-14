@@ -2,58 +2,22 @@
 import { adminNavigate } from "./components/admin/AdminUI";
 import { HomePage } from "./pages/public/HomePage";
 import AccountsManagePage from "./pages/super-admin/AccountsManagePage";
-import type { AuthSession } from "./services/authService";
+import {
+  clearAuthSession,
+  getVerifiedStoredAuth,
+  type AuthSession,
+} from "./services/authService";
 
 import DashboardAdminDS from "./pages/admin/demo";
-import "./pages/admin/styles.css";
-
-function normalizeRole(rawRole: unknown): "admin" | "superadmin" | null {
-  if (typeof rawRole !== "string") return null;
-  const cleaned = rawRole.trim().toLowerCase().replace(/[\s_-]+/g, "");
-  if (cleaned === "superadmin") return "superadmin";
-  if (cleaned === "admin") return "admin";
-  return null;
-}
-
-function getStoredAuth(): AuthSession | null {
-  const backendRaw = window.sessionStorage.getItem("kalerose_backend_session");
-  if (backendRaw) {
-    try {
-      const parsed = JSON.parse(backendRaw) as AuthSession;
-      const role = normalizeRole(parsed?.user?.role);
-      if (parsed?.token && role) {
-        return {
-          ...parsed,
-          user: { ...parsed.user, role },
-        };
-      }
-    } catch {
-      // Lanjut cek kunci fallback
-    }
-  }
-
-  const token = window.sessionStorage.getItem("kalerose-token");
-  const rawUser = window.sessionStorage.getItem("kalerose-user");
-  if (!token || !rawUser) return null;
-
-  try {
-    const parsedUser = JSON.parse(rawUser);
-    const role = normalizeRole(parsedUser?.role);
-    if (!role) return null;
-    return { token, user: { ...parsedUser, role } };
-  } catch {
-    return null;
-  }
-}
 
 export function App() {
   const [path, setPath] = useState(window.location.pathname);
-  const [auth, setAuth] = useState<AuthSession | null>(() => getStoredAuth());
+  const [auth, setAuth] = useState<AuthSession | null>(() => getVerifiedStoredAuth());
 
   useEffect(() => {
     const syncState = () => {
       setPath(window.location.pathname);
-      setAuth(getStoredAuth());
+      setAuth(getVerifiedStoredAuth());
     };
 
     window.addEventListener("popstate", syncState);
@@ -67,6 +31,8 @@ export function App() {
   }, []);
 
   const role = auth?.user?.role ?? null;
+  const isSuperAdminRoute =
+    path === "/super-admin" || path === "/super-admin/accounts";
 
   // Jika superadmin baru saja login di /admin atau /admin/login, arahkan otomatis ke /super-admin
   useEffect(() => {
@@ -76,27 +42,38 @@ export function App() {
     }
   }, [role, path]);
 
+  // Redirect otomatis jika user belum terautentikasi atau bukan superadmin mencoba akses rute super-admin
+  useEffect(() => {
+    if (isSuperAdminRoute && (!auth || role !== "superadmin")) {
+      const target = auth ? "/admin/dashboard" : "/admin/login";
+      window.history.replaceState({}, "", target);
+      setPath(target);
+    }
+  }, [isSuperAdminRoute, auth, role]);
+
   const handleLogout = () => {
-    window.sessionStorage.removeItem("kalerose_backend_session");
-    window.sessionStorage.removeItem("kalerose-token");
-    window.sessionStorage.removeItem("kalerose-user");
-    window.sessionStorage.removeItem("kalerose-role");
+    clearAuthSession();
     setAuth(null);
-    window.dispatchEvent(new Event("kalerose:auth-changed"));
     adminNavigate("/admin/login");
   };
 
-  // Route Guard untuk Super Admin
-  if (path === "/super-admin" || path === "/super-admin/accounts") {
-    if (!auth || role !== "superadmin") {
-      return <DashboardAdminDS />;
-    }
-    return <AccountsManagePage onLogout={handleLogout} />;
+  // Route Guard DOM untuk Super Admin (tidak me-render apapun ke DOM jika role tidak sesuai)
+  if (isSuperAdminRoute) {
+    if (!auth || role !== "superadmin") return null;
+    return (
+      <div className="admin-scope">
+        <AccountsManagePage onLogout={handleLogout} />
+      </div>
+    );
   }
 
   // Semua rute /admin ditangani oleh Dashboard DS
   if (path === "/admin" || path.startsWith("/admin/")) {
-    return <DashboardAdminDS />;
+    return (
+      <div className="admin-scope">
+        <DashboardAdminDS />
+      </div>
+    );
   }
 
   return <HomePage />;

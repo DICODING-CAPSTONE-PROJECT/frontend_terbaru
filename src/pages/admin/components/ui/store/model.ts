@@ -50,9 +50,6 @@ export function quoteOrder(draft: Draft, products: Product[]): Quote {
     throw new Error("Pilih tanggal transaksi yang valid hingga hari ini (WIB).");
   }
   if (draft.customer.length > 100 || draft.contact.length > 40 || draft.notes.length > 500) throw new Error("Periksa batas karakter informasi pesanan.");
-  if (hasPersonalCustomerData(draft) && !draft.isConsentGiven) {
-    throw new Error("Harap centang persetujuan penyimpanan data pelanggan terlebih dahulu sebelum menyimpan nama atau kontak.");
-  }
   if (![draft.shipping, draft.discount].every(validAmount)) throw new Error("Ongkir dan diskon harus berupa rupiah bulat yang valid.");
   if (draft.fulfillment === "Ambil sendiri" && draft.shipping !== 0) throw new Error("Pesanan ambil sendiri harus memiliki ongkir nol.");
   if (!draft.lines.length) throw new Error("Tambahkan setidaknya satu produk.");

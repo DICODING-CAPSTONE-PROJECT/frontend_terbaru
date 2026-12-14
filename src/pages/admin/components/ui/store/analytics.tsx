@@ -308,8 +308,8 @@ export function StoreAnalytics({
             {state.orders.length - new Set(state.orders.map((order) => order.id)).size}.
           </p>
           <p>
-            Validasi memeriksa produk, varian, jumlah, harga, ongkir, diskon, dan persetujuan
-            penyimpanan data pelanggan sebelum transaksi disimpan ke database.
+            Validasi memeriksa produk, varian, jumlah, harga, ongkir, dan diskon sebelum transaksi
+            disimpan ke database.
           </p>
           {!!state.audit.length && (
             <details className="guide-details">

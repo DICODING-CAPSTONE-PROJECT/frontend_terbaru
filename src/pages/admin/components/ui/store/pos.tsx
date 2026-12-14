@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   categories,
   emptyDraft,
-  hasPersonalCustomerData,
   idr,
   prices,
   quoteOrder,
@@ -54,17 +53,10 @@ export function Pos({
 
   const paginatedProducts = visible.slice(0, displayLimit);
   const hasMore = displayLimit < visible.length;
-  const requiresPdpConsent = hasPersonalCustomerData(draft);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     request.current = null;
-    setDraft((current) => {
-      const next = { ...current, [key]: value };
-      if (!hasPersonalCustomerData(next)) {
-        next.isConsentGiven = false;
-      }
-      return next;
-    });
+    setDraft((current) => ({ ...current, [key]: value }));
   };
 
   const changeLine = (index: number, patch: Partial<LineInput>) =>
@@ -467,7 +459,7 @@ export function Pos({
             )}
           </section>
 
-          {/* INFORMASI PELANGGAN + PERSETUJUAN PENYIMPANAN DATA */}
+          {/* INFORMASI PELANGGAN */}
           <section className="store-panel !mt-0" aria-label="Informasi pesanan">
             <h3>Informasi Pelanggan</h3>
             <div className="store-fields">
@@ -489,25 +481,6 @@ export function Pos({
                   onChange={(e) => set("contact", e.target.value)}
                 />
               </label>
-
-              {/* FORM PERSETUJUAN PENYIMPANAN DATA (MUNCUL OTOMATIS JIKA DATA PRIBADI DIISI) */}
-              {requiresPdpConsent && (
-                <div className="col-span-full rounded-xl border border-[#6B1D2F]/30 bg-[#FBF7F5] p-3">
-                  <label className="!flex !flex-row items-start gap-2.5 text-xs leading-5 text-[#503832] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={draft.isConsentGiven}
-                      onChange={(e) => set("isConsentGiven", e.target.checked)}
-                      className="mt-0.5 size-4 shrink-0 accent-[#6B1D2F]"
-                    />
-                    <span>
-                      <strong>Persetujuan Penyimpanan Data:</strong> Pelanggan setuju nama dan nomor
-                      kontaknya disimpan untuk pencatatan riwayat transaksi serta layanan Kalerose
-                      Florist.
-                    </span>
-                  </label>
-                </div>
-              )}
 
               <label>
                 Tanggal pesanan (WIB)
@@ -671,11 +644,6 @@ export function Pos({
             {draft.date} · {draft.fulfillment} · {draft.method} ·{" "}
             {draft.payment === "paid" ? "Lunas" : "Belum dibayar"}
           </p>
-          {requiresPdpConsent && (
-            <p className="mt-1 text-xs font-medium text-[#1A3C34]">
-              ✓ Persetujuan penyimpanan data pelanggan telah dicatat.
-            </p>
-          )}
           <ul>
             {quote.items.map((item, index) => (
               <li key={index}>
