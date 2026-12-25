@@ -8,6 +8,7 @@ import {
   type ChatColor,
   type ChatBudget,
 } from "../../data/kaleroseData";
+import { buildDeliveryOrderUrl } from "../../utils/whatsappHelper";
 import type { RecommendMatchType } from "../../services/productService";
 
 interface WelcomeQuizModalProps {
@@ -138,32 +139,32 @@ export function WelcomeQuizModal({
                 ) : (
                   <div className="mt-7 grid grid-cols-3 gap-3">
                     {recommendedProducts.map((product) => (
-                      <a
-                        className="group block"
-                        href={`https://wa.me/6285174140768?text=${encodeURIComponent(
-                          `Halo Kalerose, saya mendapat rekomendasi ${product.name} (${formatProductPrice(
-                            product
-                          )}) dari Flower Edit.`
-                        )}`}
-                        key={product.name}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        <div className="aspect-[3/4] overflow-hidden bg-[#EFE7DF]">
-                          <img
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
-                            src={product.image}
-                            alt={product.alt}
-                          />
-                        </div>
-                        <h3 className="mt-3 font-serif text-sm leading-tight sm:text-base">
-                          {product.name}
-                        </h3>
-                        <p className="mt-1 text-[10px] tracking-wide text-black/55">
-                          {formatProductPrice(product)}
-                        </p>
-                      </a>
-                    ))}
+  <a
+    className="group block"
+    href={buildDeliveryOrderUrl({
+      productName: product.name,
+      priceLabel: formatProductPrice(product),
+      imageUrl: product.image,
+    })}
+    key={product.name}
+    rel="noreferrer"
+    target="_blank"
+  >
+    <div className="aspect-[3/4] overflow-hidden bg-[#EFE7DF]">
+      <img
+        className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+        src={product.image}
+        alt={product.alt}
+      />
+    </div>
+    <h3 className="mt-3 font-serif text-sm leading-tight sm:text-base">
+      {product.name}
+    </h3>
+    <p className="mt-1 text-[10px] tracking-wide text-black/55">
+      {formatProductPrice(product)}
+    </p>
+  </a>
+))}
                   </div>
                 )}
 

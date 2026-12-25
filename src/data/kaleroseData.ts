@@ -185,7 +185,32 @@ export const products: Product[] = [
   },
 ];
 
-export const workshops = [
+export type WorkshopPriceTier = {
+  id: string;
+  flowerType: string;
+  participantType: "Adult" | "Kids";
+  price: string;
+  unit: string;
+};
+
+export type WorkshopItem = {
+  id?: string;
+  title: string;
+  date: string;
+  rawDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  category?: string;
+  quotaMax?: number | null;
+  quotaFilled?: number;
+  price?: number;
+  priceTiers?: WorkshopPriceTier[];
+  isFlexibleSchedule?: boolean;
+  image: string;
+  alt: string;
+};
+
+export const workshops: WorkshopItem[] = [
   {
     title: "Mother's Day Special: Blooms for Mom",
     date: "22 December 2026",

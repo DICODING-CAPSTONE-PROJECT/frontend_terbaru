@@ -43,6 +43,43 @@ async function readPhoto(file: File): Promise<Photo> {
   return { id: crypto.randomUUID(), label: "Foto produk", url };
 }
 
+const CATEGORIES_KEY = "kalerose_product_categories_v1";
+const ADDONS_KEY = "kalerose_product_addons_v1";
+const DEFAULT_PUBLIC_CATEGORIES = ["Bouquet", "Arrangement", "Cut Flowers", "Custom"];
+
+type AddOnItem = {
+  id: number;
+  name: string;
+  price: string;
+};
+
+const DEFAULT_ADDONS: AddOnItem[] = [
+  { id: 1, name: "Amplop & Kartu Ucapan", price: "15.000" },
+  { id: 2, name: "Surat Custom", price: "25.000" },
+];
+
+function getStoredPublicCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_KEY);
+    if (!raw) return DEFAULT_PUBLIC_CATEGORIES;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_PUBLIC_CATEGORIES;
+  } catch {
+    return DEFAULT_PUBLIC_CATEGORIES;
+  }
+}
+
+function getStoredAddOns(): AddOnItem[] {
+  try {
+    const raw = localStorage.getItem(ADDONS_KEY);
+    if (!raw) return DEFAULT_ADDONS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_ADDONS;
+  } catch {
+    return DEFAULT_ADDONS;
+  }
+}
+
 export function ProductManager({
   products,
   save,
@@ -59,6 +96,8 @@ export function ProductManager({
   const [includeArchived, setIncludeArchived] = useState(false);
   const [archive, setArchive] = useState<Product | null>(null);
   const [showAllRows, setShowAllRows] = useState(false);
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
+  const [addonsModalOpen, setAddonsModalOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -113,6 +152,12 @@ export function ProductManager({
           <p>Tambah produk baru atau ubah harga/stok langsung di PostgreSQL. Galeri katalog lengkap tersedia di bawah.</p>
         </div>
         <div className="store-actions">
+          <button type="button" className="text-button" onClick={() => setCategoriesModalOpen(true)}>
+            Kelola Kategori
+          </button>
+          <button type="button" className="text-button" onClick={() => setAddonsModalOpen(true)}>
+            Kelola Add-on
+          </button>
           <button type="button" className="text-button" onClick={() => setShowAllRows((prev) => !prev)}>
             {showAllRows ? "Ringkas (5 baris)" : `Lihat semua (${visible.length})`}
           </button>
@@ -210,6 +255,30 @@ export function ProductManager({
       <Status message={message} />
 
       {draft && <ProductEditor initial={draft} close={() => setDraft(null)} submit={submit} />}
+
+      {categoriesModalOpen && (
+        <PublicCategoriesModal
+          close={() => setCategoriesModalOpen(false)}
+          onSaved={(next) => {
+            localStorage.setItem(CATEGORIES_KEY, JSON.stringify(next));
+            window.dispatchEvent(new Event("kalerose:categories-updated"));
+            setMessage("Kategori katalog berhasil diperbarui.");
+            setCategoriesModalOpen(false);
+          }}
+        />
+      )}
+
+      {addonsModalOpen && (
+        <AddOnsModal
+          close={() => setAddonsModalOpen(false)}
+          onSaved={(next) => {
+            localStorage.setItem(ADDONS_KEY, JSON.stringify(next));
+            window.dispatchEvent(new Event("kalerose:addons-updated"));
+            setMessage("Daftar add-on produk berhasil diperbarui.");
+            setAddonsModalOpen(false);
+          }}
+        />
+      )}
 
       {archive && (
         <Modal title="Arsipkan produk?" close={() => setArchive(null)}>
@@ -468,6 +537,151 @@ function ProductEditor({
           </button>
         )}
       </form>
+    </Modal>
+  );
+}
+
+function PublicCategoriesModal({
+  close,
+  onSaved,
+}: {
+  close: () => void;
+  onSaved: (next: string[]) => void;
+}) {
+  const [items, setItems] = useState<string[]>(() => getStoredPublicCategories());
+  const [newCategory, setNewCategory] = useState("");
+
+  const addCategory = () => {
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    if (items.some((item) => item.toLowerCase() === trimmed.toLowerCase())) return;
+    setItems((prev) => [...prev, trimmed]);
+    setNewCategory("");
+  };
+
+  return (
+    <Modal title="Kelola Kategori Katalog" close={close}>
+      <p>Tambah atau hapus pilihan kategori yang tampil pada filter katalog website.</p>
+      <div className="store-fields mt-3">
+        <label>
+          Kategori baru
+          <input
+            value={newCategory}
+            placeholder="Contoh: Standing Flower"
+            onChange={(e) => setNewCategory(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCategory();
+              }
+            }}
+          />
+        </label>
+        <button type="button" className="guide-primary" onClick={addCategory}>
+          + Tambah
+        </button>
+      </div>
+      <ul className="mt-4 space-y-2">
+        {items.map((item, idx) => (
+          <li
+            key={`${item}-${idx}`}
+            className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] px-3 py-2 text-sm"
+          >
+            <span>{item}</span>
+            <button
+              type="button"
+              className="text-button"
+              disabled={items.length <= 1}
+              onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+            >
+              Hapus
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="store-actions mt-4">
+        <button type="button" className="guide-primary" onClick={() => onSaved(items)}>
+          Simpan Kategori
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function AddOnsModal({
+  close,
+  onSaved,
+}: {
+  close: () => void;
+  onSaved: (next: AddOnItem[]) => void;
+}) {
+  const [items, setItems] = useState<AddOnItem[]>(() => getStoredAddOns());
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+
+  const addAddOn = () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setItems((prev) => [...prev, { id: Date.now(), name: trimmed, price: newPrice.trim() }]);
+    setNewName("");
+    setNewPrice("");
+  };
+
+  return (
+    <Modal title="Kelola Menu Add-on" close={close}>
+      <p>Tambahan opsional yang bisa dipilih pelanggan saat memesan produk lewat WhatsApp.</p>
+      <div className="store-fields mt-3">
+        <label>
+          Nama add-on
+          <input
+            value={newName}
+            placeholder="Contoh: Amplop & Kartu Ucapan"
+            onChange={(e) => setNewName(e.target.value)}
+          />
+        </label>
+        <label>
+          Harga (Rp)
+          <input
+            value={newPrice}
+            placeholder="15.000 (kosongkan jika gratis)"
+            onChange={(e) => setNewPrice(e.target.value)}
+          />
+        </label>
+        <button type="button" className="guide-primary" onClick={addAddOn}>
+          + Tambah
+        </button>
+      </div>
+      <ul className="mt-4 space-y-2">
+        {items.length === 0 ? (
+          <li className="text-sm opacity-70">Belum ada add-on.</li>
+        ) : (
+          items.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] px-3 py-2 text-sm"
+            >
+              <div>
+                <strong>{item.name}</strong>
+                <p className="text-xs opacity-70">
+                  {item.price.trim() ? `Rp ${item.price}` : "Gratis / Menyesuaikan"}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setItems((prev) => prev.filter((row) => row.id !== item.id))}
+              >
+                Hapus
+              </button>
+            </li>
+          ))
+        )}
+      </ul>
+      <div className="store-actions mt-4">
+        <button type="button" className="guide-primary" onClick={() => onSaved(items)}>
+          Simpan Add-on
+        </button>
+      </div>
     </Modal>
   );
 }

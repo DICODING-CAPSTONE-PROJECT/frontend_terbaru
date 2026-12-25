@@ -57,12 +57,16 @@ export function KaleroseLogin({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lockoutRemaining > 0) {
-      setError(`Terlalu banyak percobaan gagal. Silakan tunggu ${lockoutRemaining} detik.`);
+      setError(
+        `Anda baru saja beberapa kali gagal masuk. Demi keamanan akun, silakan tunggu ${lockoutRemaining} detik lalu coba lagi.`
+      );
       return;
     }
 
     if (captchaInput.trim().toUpperCase() !== captchaCode) {
-      setError("Kode verifikasi keamanan tidak sesuai. Silakan ketik ulang kode yang tampil.");
+      setError(
+        "Kode verifikasi belum cocok. Silakan ketik ulang 5 karakter yang tampil di kotak sebelah kiri."
+      );
       regenerateCaptcha();
       return;
     }
@@ -96,10 +100,14 @@ export function KaleroseLogin({
           setLockoutRemaining(LOCKOUT_SECONDS);
           setFailedAttempts(0);
           setError(
-            `Terlalu banyak percobaan masuk gagal. Demi keamanan akun, coba lagi dalam ${LOCKOUT_SECONDS} detik.`
+            `Anda sudah 5 kali gagal masuk. Demi keamanan akun, silakan istirahat sebentar dan coba lagi dalam ${LOCKOUT_SECONDS} detik. Pastikan email dan kata sandi sudah benar, atau hubungi Super Admin jika lupa kata sandi.`
           );
         } else {
-          setError(cause instanceof Error ? cause.message : "Login API gagal.");
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Belum berhasil masuk. Pastikan email dan kata sandi sudah benar, lalu periksa koneksi internet Anda."
+          );
         }
       }
     } finally {
@@ -228,9 +236,13 @@ export function KaleroseLogin({
               )}
 
               {error && (
-                <p role="alert" className="text-sm text-[#702C3D]">
-                  {error}
-                </p>
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#702C3D]/30 bg-[#FAF0F1] px-4 py-3 text-sm leading-relaxed text-[#702C3D]"
+                >
+                  <strong className="block font-semibold">Tidak bisa masuk</strong>
+                  <span className="mt-1 block text-xs leading-5">{error}</span>
+                </div>
               )}
 
               <button

@@ -8,8 +8,8 @@ export const pageGuides = {
   pos: ["Kasir", "Siapkan dan periksa pesanan sebelum menyimpan.", "Keranjang, varian, biaya kirim, diskon dan pembayaran.", "Isi rincian pesanan, pilih produk, periksa harga dan pembayaran, lalu konfirmasi. Buka faktur atau struk dari pesanan yang sudah disimpan.", "Pembayaran dan metode adalah dua pilihan berbeda. Alur simpan tersedia pada simulasi lokal yang diaktifkan.", "Periksa Riwayat Transaksi untuk mencetak ulang."],
   transactions: ["Riwayat Transaksi", "Cari pesanan toko yang telah disimpan.", "Nomor, tanggal, kanal, rincian produk, status dan struk.", "Cari nomor atau pilih rentang tanggal, kanal dan status. Gunakan Atur ulang filter jika hasil kosong.", "Konfirmasi pembayaran dan pembatalan pada simulasi tidak memindahkan uang. Pembatalan menahan riwayat.", "Buka struk untuk meninjau atau mencetak ulang."],
   catalog: ["Manajemen Produk", "Temukan informasi produk dan layanan Kalerose.", "Foto, ID, harga, Buket Uang, dan layanan tambahan dari katalog tervalidasi.", "Cari nama atau ID, pilih kategori atau status harga, lalu buka Lihat Detail. Gunakan Atur ulang filter untuk kembali ke semua hasil.", "Harga tetap mengikuti katalog. Harga menyesuaikan perlu konfirmasi. By Request memerlukan permintaan penawaran. Harga belum tersedia masih perlu diperiksa. Ketersediaan manual berbeda dari jumlah stok.", "Periksa detail harga dan ketentuan layanan sebelum memberi penawaran."],
-  events: ["Kelola Acara", "Tinjau daftar acara ketika layanan terhubung.", "Jenis, tanggal, jadwal, harga, dan kuota terisi dibanding kapasitas.", "Cari judul atau pilih jenis acara, lalu pilih Lihat pada kolom Peserta.", "Koneksi backend masih tertunda. Pembuatan, perubahan, dan penghapusan belum tersedia. Penghapusan pada backend saat ini juga menghapus pendaftaran terkait.", "Jika layanan sudah disetujui tetapi gagal dimuat, pilih Coba lagi."],
-  participants: ["Peserta Acara", "Tinjau pendaftaran ketika layanan terhubung.", "Acara terkait, tanggal pendaftaran, jumlah tiket dan status pembayaran.", "Pilih acara, lalu cari nama atau kontak. Jumlah tiket bisa lebih besar dari jumlah pendaftar.", "Lunas, Menunggu pembayaran, dan Gagal mengikuti data pembayaran acara. Akses data dan perubahan peserta masih menunggu koneksi yang disetujui.", "Periksa acara dan status pembayaran sebelum menindaklanjuti pendaftaran."],
+  events: ["Kelola Acara", "Buat, jadwalkan, dan kelola workshop atau acara Kalerose.", "Ringkasan jumlah acara, jadwal, kuota terisi, harga, dan banner acara.", "Klik Create Event untuk menambah acara baru, gunakan pencarian atau filter kategori, atau klik ikon mata untuk melihat peserta.", "Menghapus acara juga akan menghapus data pendaftaran peserta yang terkait pada acara tersebut.", "Pastikan judul, jadwal, harga, dan foto banner sudah sesuai sebelum menyimpan."],
+  participants: ["Peserta Acara", "Pantau pendaftaran, jumlah tiket, dan konfirmasi pembayaran peserta.", "Acara terkait, kontak WhatsApp, tanggal pendaftaran, jumlah tiket, dan status pembayaran.", "Pilih acara atau cari nama/kontak peserta, ubah status pembayaran bila sudah lunas, atau ekspor CSV.", "Status Paid, Pending, dan Failed tersinkronisasi langsung dengan database acara.", "Periksa status pembayaran dan konfirmasi peserta melalui WhatsApp sebelum acara dimulai."],
   reports: ["Laporan Penjualan", "Unduh laporan historis atau untuk periode tertentu.", "Ringkasan jumlah transaksi, nilai pesanan, dan rincian bulanan.", "Pilih bulan atau tahun, periksa ringkasan, lalu pilih Excel untuk olah data atau PDF untuk baca dan cetak.", "Laporan periode mencakup tanggal asli dan perkiraan. Hanya laporan historis yang menyertakan transaksi tanpa tanggal.", "Periksa periode, hasil unduhan, dan cakupan sebelum membagikan laporan internal."],
   quality: ["Kualitas Data", "Periksa kelengkapan catatan sebelum memakai angka.", "Tanggal asli, perkiraan, belum tercatat, dan data produk yang belum lengkap.", "Bandingkan jumlah di setiap kelompok tanggal dan baca batasan indikator.", "Tanggal perkiraan ditentukan dari petunjuk catatan. Tanggal yang belum tercatat tidak masuk analisis bulanan.", "Prioritaskan pelengkapan catatan yang memengaruhi keputusan Anda."],
 } as const;
@@ -73,13 +73,13 @@ export const charts = {
 } as const;
 
 export const insightContext: Record<string, { page: GuidePage; meaning: string }> = {
-  Financial: { page: "overview", meaning: "Gunakan nilai yang tercatat untuk meninjau pesanan historis." },
-  Temporal: { page: "sales", meaning: "Bandingkan bulan dengan mempertimbangkan cakupan catatannya." },
-  Product: { page: "products", meaning: "Periksa penamaan produk sebelum menggunakan peringkat untuk keputusan katalog." },
-  "Order segmentation": { page: "segments", meaning: "Lihat rentang nilai transaksi yang perlu dipertimbangkan dalam penawaran." },
-  "Value concentration": { page: "segments", meaning: "Periksa apakah sebagian kecil pesanan menyumbang porsi nilai yang besar." },
-  Shipping: { page: "shipping", meaning: "Gunakan sebaran ongkir sebagai bahan peninjauan biaya." },
-  "Shipping quality": { page: "shipping", meaning: "Tinjau catatan yang belum jelas sebelum mengambil keputusan ongkir." },
-  "Data quality": { page: "quality", meaning: "Prioritaskan pelengkapan catatan yang paling memengaruhi keputusan." },
-  "Future analytics": { page: "quality", meaning: "Tinjau data yang perlu dikumpulkan sebelum menambah indikator." },
+  Financial: { page: "overview", meaning: "Membantu membedakan uang dari penjualan bunga, ongkir, dan yang sudah benar-benar lunas." },
+  Temporal: { page: "sales", meaning: "Membantu melihat bulan yang ramai dan sepi supaya persiapan stok dan tenaga lebih pas." },
+  Product: { page: "products", meaning: "Membantu mengetahui rangkaian bunga mana yang paling disukai dan sering dipesan." },
+  "Order segmentation": { page: "segments", meaning: "Membantu menentukan kisaran harga dan paket bundling yang paling pas untuk pelanggan." },
+  "Value concentration": { page: "segments", meaning: "Membantu menjaga kualitas layanan terutama pada pesanan berukuran besar." },
+  Shipping: { page: "shipping", meaning: "Membantu mengevaluasi ongkir yang biasa dibayar pelanggan dibandingkan biaya kurir." },
+  "Shipping quality": { page: "shipping", meaning: "Membantu merapikan alasan ongkir Rp0 (ambil di toko atau promo) agar laporan tetap jelas." },
+  "Data quality": { page: "quality", meaning: "Membantu menjaga kerapian catatan pesanan supaya rekap bulanan lebih akurat." },
+  "Future analytics": { page: "quality", meaning: "Membantu menyiapkan pencatatan lebih lengkap agar ke depan toko mudah menghitung untung." },
 };

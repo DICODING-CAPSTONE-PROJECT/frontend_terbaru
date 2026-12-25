@@ -1,6 +1,10 @@
-﻿import type { FormEvent } from "react";
+﻿import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Arrow } from "./Icons";
-import { workshops } from "../../data/kaleroseData";
+import {
+  workshops as defaultWorkshops,
+  rupiah,
+  type WorkshopItem,
+} from "../../data/kaleroseData";
 
 interface EventRegisterModalProps {
   eventModalOpen: boolean;
@@ -11,6 +15,18 @@ interface EventRegisterModalProps {
   submitEventRegistration: (event: FormEvent<HTMLFormElement>) => void;
   selectedEvent: string;
   setSelectedEvent: (eventTitle: string) => void;
+  workshops?: WorkshopItem[];
+}
+
+function SelectArrow() {
+  return (
+    <span
+      className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-black/55"
+      aria-hidden="true"
+    >
+      ▼
+    </span>
+  );
 }
 
 export function EventRegisterModal({
@@ -22,8 +38,57 @@ export function EventRegisterModal({
   submitEventRegistration,
   selectedEvent,
   setSelectedEvent,
+  workshops = defaultWorkshops,
 }: EventRegisterModalProps) {
+  const [selectedFlowerType, setSelectedFlowerType] = useState<string>("");
+  const [selectedTierId, setSelectedTierId] = useState<string>("");
+  const [attendees, setAttendees] = useState<string>("1 peserta");
+
+  const activeWorkshop =
+    workshops.find((item) => item.title === selectedEvent) ?? workshops[0];
+  const isPrivate =
+    Boolean(activeWorkshop?.isFlexibleSchedule) || activeWorkshop?.category === "Private Class";
+
+  const priceTiers = activeWorkshop?.priceTiers ?? [];
+  const availableFlowerTypes = useMemo(
+    () => [...new Set(priceTiers.map((tier) => tier.flowerType))],
+    [priceTiers],
+  );
+
+  useEffect(() => {
+    setSelectedFlowerType("");
+    setSelectedTierId("");
+    setAttendees("1 peserta");
+  }, [activeWorkshop?.id, activeWorkshop?.title, eventModalOpen]);
+
+  const tiersForSelectedFlower = useMemo(
+    () =>
+      selectedFlowerType
+        ? priceTiers.filter((tier) => tier.flowerType === selectedFlowerType)
+        : [],
+    [priceTiers, selectedFlowerType],
+  );
+
+  const activeTier =
+    tiersForSelectedFlower.find((tier) => tier.id === selectedTierId) ?? null;
+
   if (!eventModalOpen) return null;
+
+  const displayPrice = activeTier
+    ? `Rp ${activeTier.price} ${activeTier.unit}`
+    : activeWorkshop?.price !== undefined
+      ? activeWorkshop.price > 0
+        ? priceTiers.length > 1
+          ? `Mulai ${rupiah.format(activeWorkshop.price)}`
+          : rupiah.format(activeWorkshop.price)
+        : "Free"
+      : "-";
+
+  const scheduleLabel = isPrivate
+    ? "By Customer"
+    : activeWorkshop?.startTime && activeWorkshop?.endTime
+      ? `${activeWorkshop.date} · ${activeWorkshop.startTime}–${activeWorkshop.endTime} WIB`
+      : activeWorkshop?.date ?? "-";
 
   return (
     <div
@@ -75,7 +140,9 @@ export function EventRegisterModal({
         ) : (
           <div className="grid md:grid-cols-12">
             <div className="border-b border-black/15 p-7 pt-20 md:col-span-4 md:border-b-0 md:border-r md:p-10 md:pt-16 lg:p-14">
-              <p className="eyebrow mb-8 text-[#6B1D2F]">Workshop registration</p>
+              <p className="eyebrow mb-8 text-[#6B1D2F]">
+                {isPrivate ? "Private class booking" : "Workshop registration"}
+              </p>
               <span className="font-script text-5xl leading-none text-[#6B1D2F] md:text-6xl">
                 Join the table
               </span>
@@ -83,16 +150,38 @@ export function EventRegisterModal({
                 className="mt-3 font-serif text-3xl leading-tight tracking-[-0.03em] md:text-4xl"
                 id="event-registration-title"
               >
-                Reserve your seat.
+                {isPrivate ? "Book your session." : "Reserve your seat."}
               </h3>
               <p className="mt-6 max-w-sm text-sm leading-7 text-black/55">
-                Isi detail berikut untuk mendaftar workshop pilihan Anda.
+                {isPrivate
+                  ? "Pilih tipe bunga, kategori peserta, serta tanggal dan waktu yang Anda inginkan."
+                  : "Isi detail berikut untuk mendaftar workshop pilihan Anda."}
               </p>
 
               <div className="mt-10 space-y-4 border-t border-black/15 pt-7 text-[10px] uppercase tracking-[0.14em]">
                 <p className="flex justify-between gap-5">
-                  <span className="text-black/45">Duration</span>
-                  <span>2.5 Hours</span>
+                  <span className="text-black/45">Category</span>
+                  <span>{activeWorkshop?.category ?? "Event"}</span>
+                </p>
+                {selectedFlowerType && (
+                  <p className="flex justify-between gap-5">
+                    <span className="text-black/45">Flower Type</span>
+                    <span>{selectedFlowerType}</span>
+                  </p>
+                )}
+                {activeTier && (
+                  <p className="flex justify-between gap-5">
+                    <span className="text-black/45">Participant</span>
+                    <span>{activeTier.participantType}</span>
+                  </p>
+                )}
+                <p className="flex justify-between gap-5">
+                  <span className="text-black/45">Price</span>
+                  <span className="font-semibold text-[#6B1D2F]">{displayPrice}</span>
+                </p>
+                <p className="flex justify-between gap-5">
+                  <span className="text-black/45">Schedule</span>
+                  <span>{isPrivate ? "By Customer" : (activeWorkshop?.date ?? "-")}</span>
                 </p>
                 <p className="flex justify-between gap-5">
                   <span className="text-black/45">Location</span>
@@ -102,6 +191,15 @@ export function EventRegisterModal({
                   <span className="text-black/45">Includes</span>
                   <span>Flowers &amp; tools</span>
                 </p>
+                {activeWorkshop?.quotaMax !== null && activeWorkshop?.quotaMax !== undefined && (
+                  <p className="flex justify-between gap-5">
+                    <span className="text-black/45">Seats Left</span>
+                    <span>
+                      {Math.max(0, activeWorkshop.quotaMax - (activeWorkshop.quotaFilled ?? 0))} of{" "}
+                      {activeWorkshop.quotaMax}
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -144,39 +242,167 @@ export function EventRegisterModal({
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="event-form-label">Pilih workshop *</span>
-                <select
-                  className="event-form-input appearance-none bg-transparent"
-                  name="event"
-                  onChange={(event) => setSelectedEvent(event.target.value)}
-                  value={selectedEvent}
-                >
-                  {workshops.map((workshop) => (
-                    <option key={workshop.title}>{workshop.title}</option>
-                  ))}
-                </select>
+                <span className="event-form-label">Pilih workshop / kelas *</span>
+                <div className="relative">
+                  <select
+                    className="event-form-input w-full cursor-pointer appearance-none bg-transparent pr-8"
+                    name="event"
+                    onChange={(event) => setSelectedEvent(event.target.value)}
+                    value={activeWorkshop?.title ?? selectedEvent}
+                  >
+                    {workshops.map((workshop) => (
+                      <option key={workshop.id ?? workshop.title} value={workshop.title}>
+                        {workshop.title}
+                        {workshop.category ? ` (${workshop.category})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <SelectArrow />
+                </div>
               </label>
 
-              <label className="block">
+              {priceTiers.length > 0 && (
+                <>
+                  <label className="block">
+                    <span className="event-form-label">Tipe bunga *</span>
+                    <div className="relative">
+                      <select
+                        className={`event-form-input w-full cursor-pointer appearance-none bg-transparent pr-8 ${
+                          !selectedFlowerType ? "text-black/45" : ""
+                        }`}
+                        name="flowerType"
+                        onChange={(e) => {
+                          setSelectedFlowerType(e.target.value);
+                          setSelectedTierId("");
+                        }}
+                        required
+                        value={selectedFlowerType}
+                      >
+                        <option disabled value="">
+                          -- Pilih tipe bunga --
+                        </option>
+                        {availableFlowerTypes.map((type) => (
+                          <option className="text-black" key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                      <SelectArrow />
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="event-form-label">Paket &amp; kategori peserta *</span>
+                    <div className="relative">
+                      <select
+                        className={`event-form-input w-full appearance-none bg-transparent pr-8 ${
+                          !selectedFlowerType
+                            ? "cursor-not-allowed text-black/35"
+                            : !selectedTierId
+                              ? "cursor-pointer text-black/45"
+                              : "cursor-pointer"
+                        }`}
+                        disabled={!selectedFlowerType}
+                        name="priceTier"
+                        onChange={(e) => setSelectedTierId(e.target.value)}
+                        required
+                        value={selectedTierId}
+                      >
+                        <option disabled value="">
+                          {selectedFlowerType
+                            ? "-- Pilih paket & peserta --"
+                            : "Pilih tipe bunga dulu"}
+                        </option>
+                        {tiersForSelectedFlower.map((tier) => (
+                          <option className="text-black" key={tier.id} value={tier.id}>
+                            {tier.participantType} — Rp {tier.price} {tier.unit}
+                          </option>
+                        ))}
+                      </select>
+                      <SelectArrow />
+                    </div>
+                  </label>
+                </>
+              )}
+
+              <input
+                name="selectedPrice"
+                type="hidden"
+                value={
+                  activeTier
+                    ? `${activeTier.price} ${activeTier.unit}`
+                    : activeWorkshop?.price !== undefined
+                      ? String(activeWorkshop.price)
+                      : ""
+                }
+              />
+              <input
+                name="participantType"
+                type="hidden"
+                value={activeTier?.participantType ?? ""}
+              />
+
+              {isPrivate ? (
+                <>
+                  <label className="block">
+                    <span className="event-form-label">Pilih tanggal *</span>
+                    <input
+                      className="event-form-input"
+                      name="preferredDate"
+                      onClick={(e) => e.currentTarget.showPicker?.()}
+                      required
+                      type="date"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="event-form-label">Pilih waktu *</span>
+                    <input
+                      className="event-form-input"
+                      name="preferredTime"
+                      required
+                      type="time"
+                    />
+                  </label>
+                </>
+              ) : (
+                <div className="border-b border-black/20 pb-3 sm:col-span-2">
+                  <span className="event-form-label">Jadwal workshop</span>
+                  <p className="pt-3 text-xs leading-5 text-black/65">{scheduleLabel}</p>
+                </div>
+              )}
+
+              <label className="block sm:col-span-2">
                 <span className="event-form-label">Jumlah peserta *</span>
-                <select
-                  className="event-form-input appearance-none bg-transparent"
-                  defaultValue="1 peserta"
-                  name="attendees"
-                >
-                  <option>1 peserta</option>
-                  <option>2 peserta</option>
-                  <option>3 peserta</option>
-                  <option>4 peserta</option>
-                </select>
+                <div className="relative">
+                  <select
+                    className={`event-form-input w-full cursor-pointer appearance-none bg-transparent pr-8 ${
+                      !attendees ? "text-black/45" : ""
+                    }`}
+                    name="attendees"
+                    onChange={(e) => setAttendees(e.target.value)}
+                    required
+                    value={attendees}
+                  >
+                    <option disabled value="">
+                      -- Pilih jumlah peserta --
+                    </option>
+                    <option className="text-black" value="1 peserta">
+                      1 peserta
+                    </option>
+                    <option className="text-black" value="2 peserta">
+                      2 peserta
+                    </option>
+                    <option className="text-black" value="3 peserta">
+                      3 peserta
+                    </option>
+                    <option className="text-black" value="4 peserta">
+                      4 peserta
+                    </option>
+                  </select>
+                  <SelectArrow />
+                </div>
               </label>
-
-              <div className="border-b border-black/20 pb-3">
-                <span className="event-form-label">Status</span>
-                <p className="pt-3 text-xs leading-5 text-black/50">
-                  Menunggu konfirmasi ketersediaan
-                </p>
-              </div>
 
               <label className="block sm:col-span-2">
                 <span className="event-form-label">Catatan untuk kami</span>

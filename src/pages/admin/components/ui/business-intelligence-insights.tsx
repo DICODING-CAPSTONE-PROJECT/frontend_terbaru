@@ -11,8 +11,32 @@ import {
   Lightbulb,
   ShieldAlert,
   BookOpen,
-  Search
+  Search,
+  CheckCircle2,
 } from "lucide-react";
+
+const APPLIED_TIPS_KEY = "kalerose_applied_recommendations_v1";
+
+function getStoredAppliedTips(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(APPLIED_TIPS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, boolean>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredAppliedTips(next: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(APPLIED_TIPS_KEY, JSON.stringify(next));
+  } catch {
+    // Abaikan jika penyimpanan browser dinonaktifkan
+  }
+}
 
 import {
   useBusinessIntelligence
@@ -51,7 +75,19 @@ export function BusinessIntelligenceInsights({
     useBusinessIntelligence();
 
   const [priority, setPriority] = useState("all");
+  const [appliedFilter, setAppliedFilter] = useState<"all" | "pending" | "done">("all");
+  const [appliedMap, setAppliedMap] = useState<Record<string, boolean>>(() =>
+    getStoredAppliedTips()
+  );
   const [query, setQuery] = useState("");
+
+  const toggleApplied = (insightId: string) => {
+    setAppliedMap((prev) => {
+      const next = { ...prev, [insightId]: !prev[insightId] };
+      saveStoredAppliedTips(next);
+      return next;
+    });
+  };
 
   if (loading && !data) {
     return (
@@ -73,11 +109,22 @@ export function BusinessIntelligenceInsights({
   const s = data.shipping;
   const f = data.financial_summary;
 
-  const recommendations = data.recommendations.filter(
-    row =>
-      priority === "all" ||
-      row.proposed_priority === priority
-  );
+  const appliedCount = data.recommendations.filter(
+    (row) => Boolean(appliedMap[row.insight_id])
+  ).length;
+  const appliedProgress =
+    data.recommendations.length > 0
+      ? Math.round((appliedCount / data.recommendations.length) * 100)
+      : 0;
+
+  const recommendations = data.recommendations.filter((row) => {
+    const matchesPriority = priority === "all" || row.proposed_priority === priority;
+    const isApplied = Boolean(appliedMap[row.insight_id]);
+    const matchesApplied =
+      appliedFilter === "all" ||
+      (appliedFilter === "done" ? isApplied : !isApplied);
+    return matchesPriority && matchesApplied;
+  });
 
   const search = query.trim().toLowerCase();
 
@@ -164,22 +211,22 @@ export function BusinessIntelligenceInsights({
       <div>
         <h2 className="text-xl font-semibold">
           {view === "quality"
-            ? "Kelengkapan dan Status Data"
-            : "Temuan dan Tindakan yang Dapat Dipertimbangkan"}
+            ? "Kelengkapan Catatan Transaksi"
+            : "Ringkasan Evaluasi & Langkah Saran untuk Toko"}
         </h2>
         <p className="mt-1 text-sm opacity-70">
           {view === "quality"
-            ? "Lihat seberapa lengkap tanggal, jenis produk, dan informasi pendukung dalam catatan transaksi."
-            : "Tinjau risiko dan tindakan yang dapat dipertimbangkan untuk Kalerose."}
+            ? "Lihat seberapa rapi catatan tanggal, nama produk, dan detail pesanan yang sudah masuk."
+            : "Kumpulan saran praktis dari catatan penjualan Kalerose. Centang saran yang sudah Anda terapkan agar progres mudah dipantau."}
         </p>
       </div>
 
       <div className="rounded-xl border border-[#C8A577]/30 bg-[#C8A577]/10 p-4 text-sm">
         <p className="font-medium">
-          Data analisis internal
+          Catatan Penting
         </p>
         <p className="mt-2 opacity-80">
-          Nilai pesanan tercatat belum tentu sudah dibayar. Saran bisnis dan target indikator perlu ditinjau oleh pemilik.
+          Angka di bawah dihitung dari catatan pesanan yang ada, sehingga sebaiknya tetap dicek kembali dengan bukti pembayaran. Setiap saran bersifat membantu dan keputusan akhir tetap di tangan pemilik toko.
         </p>
       </div>
 
@@ -360,87 +407,167 @@ export function BusinessIntelligenceInsights({
           <div className="flex items-center gap-2">
             <Lightbulb className="h-5 w-5 text-[#986573]" />
             <h3 className="font-semibold">
-              Saran Bisnis
+              Daftar Saran Bisnis
             </h3>
           </div>
 
-          <select
-            aria-label="Prioritas saran"
-            value={priority}
-            onChange={event => setPriority(event.target.value)}
-            className="min-w-0 max-w-full rounded-lg border border-[#986573]/20 bg-transparent px-3 py-2 text-sm"
-          >
-            <option value="all">Semua prioritas</option>
-            <option value="High">Prioritas Tinggi</option>
-            <option value="Medium">Prioritas Sedang</option>
-            <option value="Low">Prioritas Rendah</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter status saran"
+              value={appliedFilter}
+              onChange={(event) =>
+                setAppliedFilter(event.target.value as "all" | "pending" | "done")
+              }
+              className="min-w-0 max-w-full rounded-lg border border-[#986573]/20 bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="all">Semua status</option>
+              <option value="pending">Belum diterapkan</option>
+              <option value="done">Sudah diterapkan</option>
+            </select>
+
+            <select
+              aria-label="Prioritas saran"
+              value={priority}
+              onChange={(event) => setPriority(event.target.value)}
+              className="min-w-0 max-w-full rounded-lg border border-[#986573]/20 bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="all">Semua tingkat kepentingan</option>
+              <option value="High">Penting (Segera)</option>
+              <option value="Medium">Cukup Penting</option>
+              <option value="Low">Tambahan</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-xl border border-[#849C86]/30 bg-[#849C86]/10 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4 text-[#4B7550]" />
+              Progres Penerapan Saran: {number(appliedCount)} dari {number(data.recommendations.length)} selesai
+            </span>
+            <span className="text-xs font-semibold opacity-75">{appliedProgress}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#849C86]/20">
+            <div
+              className="h-full rounded-full bg-[#4B7550] transition-all duration-300"
+              style={{ width: `${appliedProgress}%` }}
+            />
+          </div>
         </div>
 
         <p className="mt-3 text-xs opacity-70">
-          Menampilkan {number(recommendations.length)} dari
-          {" "}{number(data.recommendations.length)} saran. Prioritas dan penanggung jawab masih berupa usulan.
+          Menampilkan {number(recommendations.length)} dari {number(data.recommendations.length)} saran. Beri tanda centang pada saran yang sudah dijalankan di toko.
         </p>
 
         <div className="mt-5 grid gap-4 xl:grid-cols-2">
-          {recommendations.map(row => (
-            <article
-              key={row.insight_id}
-              className="rounded-xl border border-[#986573]/20 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs opacity-60">
-                  {row.status === "proposed" ? "Temuan dari catatan historis" : "Perlu pemeriksaan lanjutan"}
-                </span>
+          {recommendations.map((row) => {
+            const isApplied = Boolean(appliedMap[row.insight_id]);
 
-                <span className={
-                  "rounded-full px-3 py-1 text-xs font-medium " +
-                  priorityClass(row.proposed_priority)
-                }>
-                  {biLabel(row.proposed_priority)}
-                </span>
-              </div>
+            return (
+              <article
+                key={row.insight_id}
+                className={
+                  "rounded-xl border p-4 transition-colors " +
+                  (isApplied
+                    ? "border-[#4B7550]/50 bg-[#849C86]/[0.08]"
+                    : "border-[#986573]/20")
+                }
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex cursor-pointer select-none items-center gap-2.5 text-xs font-medium">
+                    <input
+                      type="checkbox"
+                      checked={isApplied}
+                      onChange={() => toggleApplied(row.insight_id)}
+                      className="h-4 w-4 cursor-pointer rounded border-[#849C86] accent-[#4B7550]"
+                    />
+                    <span className={isApplied ? "text-[#355E3B]" : "opacity-80"}>
+                      {isApplied ? "Sudah diterapkan" : "Tandai sudah diterapkan"}
+                    </span>
+                  </label>
 
-              <h4 className="mt-3 font-semibold">
-                {biLabel(row.dimension)}
-              </h4>
+                  <span
+                    className={
+                      "rounded-full px-3 py-1 text-xs font-medium " +
+                      priorityClass(row.proposed_priority)
+                    }
+                  >
+                    {row.proposed_priority === "High"
+                      ? "Penting"
+                      : row.proposed_priority === "Medium"
+                        ? "Cukup Penting"
+                        : "Tambahan"}
+                  </span>
+                </div>
 
-              <dl className="mt-3 space-y-2 text-sm">
-                <div><dt className="font-semibold">Temuan</dt><dd>{biLabel(row.finding)}</dd></div>
-                <div><dt className="font-semibold">Artinya bagi bisnis</dt><dd>{insightContext[row.dimension]?.meaning ?? "Periksa apakah temuan ini relevan untuk keputusan Anda."}</dd></div>
-                <div><dt className="font-semibold">Data pendukung</dt><dd>
-                  {insightContext[row.dimension] && <a className="text-button" href={"#" + insightContext[row.dimension].page}>{pageGuides[insightContext[row.dimension].page][0]}</a>}
-                  {" "}Catatan transaksi historis Kalerose.
-                </dd></div>
-                <div><dt className="font-semibold">Batasan analisis</dt><dd>Temuan mengikuti cakupan dan kelengkapan catatan. Perbandingan ini belum membuktikan penyebab atau status pembayaran.</dd></div>
-              </dl>
+                <h4
+                  className={
+                    "mt-3 font-semibold " + (isApplied ? "line-through opacity-75" : "")
+                  }
+                >
+                  {biLabel(row.dimension)}
+                </h4>
 
-              <div className="mt-4 rounded-lg bg-[#986573]/10 p-3">
-                <p className="text-xs font-semibold">
-                  Tindakan yang dapat dipertimbangkan
-                </p>
+                <dl className="mt-3 space-y-2 text-sm">
+                  <div>
+                    <dt className="font-semibold">Hal yang terlihat dari catatan</dt>
+                    <dd className="opacity-85">{biLabel(row.finding)}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold">Manfaat untuk usaha</dt>
+                    <dd className="opacity-85">
+                      {insightContext[row.dimension]?.meaning ??
+                        "Bisa membantu merapikan pencatatan dan mengambil keputusan toko."}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold">Lihat rincian di menu</dt>
+                    <dd>
+                      {insightContext[row.dimension] && (
+                        <a
+                          className="text-button"
+                          href={"#" + insightContext[row.dimension].page}
+                        >
+                          {pageGuides[insightContext[row.dimension].page][0]}
+                        </a>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
 
-                <p className="mt-2 text-sm">
-                  {biLabel(row.recommended_action)}
-                </p>
-              </div>
+                <div className="mt-4 rounded-lg bg-[#986573]/10 p-3">
+                  <p className="text-xs font-semibold">
+                    Langkah yang disarankan
+                  </p>
 
-              <div className="mt-4 space-y-1 text-xs opacity-70">
-                <p>
-                  Penanggung jawab yang diusulkan:
-                  {" "}{biLabel(row.suggested_responsible_role)}
-                </p>
+                  <p className="mt-2 text-sm">
+                    {biLabel(row.recommended_action)}
+                  </p>
+                </div>
 
-                <p className="capitalize">
-                  Status: {biLabel(row.status)}
-                </p>
-              </div>
-            </article>
-          ))}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs opacity-70">
+                  <p>
+                    Bagian terkait: {biLabel(row.suggested_responsible_role)}
+                  </p>
+
+                  <span
+                    className={
+                      "rounded-full px-2.5 py-0.5 font-medium " +
+                      (isApplied
+                        ? "bg-[#849C86]/20 text-[#355E3B]"
+                        : "bg-[#986573]/10")
+                    }
+                  >
+                    {isApplied ? "Selesai dilakukan" : "Belum dilakukan"}
+                  </span>
+                </div>
+              </article>
+            );
+          })}
 
           {recommendations.length === 0 && (
             <p className="py-4 text-sm opacity-70">
-              Belum ada saran untuk prioritas ini. Pilih Semua prioritas untuk melihat pilihan lain.
+              Tidak ada saran yang cocok dengan pilihan filter saat ini. Ubah filter status atau tingkat kepentingan untuk melihat saran lainnya.
             </p>
           )}
         </div>
@@ -452,23 +579,23 @@ export function BusinessIntelligenceInsights({
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-5 w-5 text-[#986573]" />
           <h3 className="font-semibold">
-            Risiko Bisnis
+            Hal yang Perlu Diperhatikan
           </h3>
         </div>
 
         <p className="mt-2 text-xs opacity-70">
-          {data.business_risks.length} risiko tercatat. Prioritas perlu ditinjau oleh pengelola.
+          Ada {data.business_risks.length} hal penting dari catatan toko yang sebaiknya dicek berkala agar tidak memengaruhi laporan dan layanan.
         </p>
 
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b border-[#986573]/20 text-left">
-                <th className="p-3">Kode Risiko</th>
-                <th className="p-3">Risiko</th>
-                <th className="p-3">Dasar Temuan</th>
-                <th className="p-3">Dampak Bisnis</th>
-                <th className="p-3">Usulan Prioritas</th>
+                <th className="p-3">Kode</th>
+                <th className="p-3">Catatan Masalah</th>
+                <th className="p-3">Penyebab / Kondisi</th>
+                <th className="p-3">Dampaknya bagi Toko</th>
+                <th className="p-3">Tingkat Perhatian</th>
               </tr>
             </thead>
 
@@ -488,7 +615,11 @@ export function BusinessIntelligenceInsights({
                       "rounded-full px-3 py-1 text-xs " +
                       priorityClass(row.proposed_priority)
                     }>
-                      {biLabel(row.proposed_priority)}
+                      {row.proposed_priority === "High"
+                        ? "Penting"
+                        : row.proposed_priority === "Medium"
+                          ? "Cukup Penting"
+                          : "Tambahan"}
                     </span>
                   </td>
                 </tr>

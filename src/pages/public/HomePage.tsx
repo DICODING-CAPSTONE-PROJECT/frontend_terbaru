@@ -1,7 +1,9 @@
-﻿﻿import { useEffect, useMemo, useState, type FormEvent } from "react";
+﻿﻿import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  eventMoments,
   getStoredProducts,
   saveStoredProducts,
+  workshops as defaultWorkshops,
   type Product,
   type Recipient,
   type RecommendationOccasion,
@@ -9,6 +11,7 @@ import {
   type ChatBudget,
   type ChatAnswers,
   type ChatMessage,
+  type WorkshopItem,
 } from "../../data/kaleroseData";
 import {
   fetchQuizRecommendations,
@@ -16,6 +19,12 @@ import {
   productService,
   type RecommendMatchType,
 } from "../../services/productService";
+import {
+  EVENTS_UPDATED_EVENT,
+  eventService,
+  resolveEventImageUrl,
+  type EventApiRecord,
+} from "../../services/eventService";
 import { PublicLayout } from "../../layouts/PublicLayout";
 import { WelcomeQuizModal } from "../../components/public/WelcomeQuizModal";
 import { HeroSection } from "../../components/public/HeroSection";
@@ -43,15 +52,97 @@ function createFreshChatSessionId(): string {
   return `kalerose-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+function formatWorkshopDateLabel(rawDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return rawDate;
+  const [yyyy, mm, dd] = rawDate.split("-").map(Number);
+  return new Date(Date.UTC(yyyy, mm - 1, dd)).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+const CATEGORIES_KEY = "kalerose_product_categories_v1";
+const PRODUCT_CATEGORIES_META_KEY = "kalerose_admin_product_categories_v1";
+const DEFAULT_CATEGORIES = ["Bouquet", "Arrangement", "Cut Flowers", "Custom"];
+
+function getStoredCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_KEY);
+    if (!raw) return DEFAULT_CATEGORIES;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CATEGORIES;
+  } catch {
+    return DEFAULT_CATEGORIES;
+  }
+}
+
+function getStoredCategoryMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PRODUCT_CATEGORIES_META_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function getProductCategory(product: Product, categoryMap: Record<string, string>): string {
+  return (
+    categoryMap[product.name] ||
+    (product.priceType === "by_request"
+      ? "Custom"
+      : product.priceType === "adjustable"
+        ? "Arrangement"
+        : "Bouquet")
+  );
+}
+
+function mapApiEventToWorkshop(item: EventApiRecord, index: number): WorkshopItem {
+  const localMatch = defaultWorkshops.find(
+    (w) => w.title.trim().toLowerCase() === item.title.trim().toLowerCase()
+  );
+  const resolvedImage =
+    resolveEventImageUrl(item.image_url) ||
+    localMatch?.image ||
+    eventMoments[index % eventMoments.length]?.image ||
+    "/images/kalerose-logo-white.png";
+  const isFlexible = Boolean(item.is_flexible_schedule) || item.event_type === "Private Class";
+
+  return {
+    id: item.id,
+    title: item.title,
+    date: isFlexible ? "By Customer" : item.event_date ? formatWorkshopDateLabel(item.event_date) : "-",
+    rawDate: isFlexible ? null : item.event_date,
+    startTime: isFlexible ? null : item.start_time,
+    endTime: isFlexible ? null : item.end_time,
+    category: item.event_type,
+    quotaMax: item.quota_max,
+    quotaFilled: item.quota_filled,
+    price: item.price,
+    priceTiers: item.price_tiers,
+    isFlexibleSchedule: isFlexible,
+    image: resolvedImage,
+    alt: localMatch?.alt ?? `${item.title} workshop at Kalerose Florist`,
+  };
+}
+
 export function HomePage() {
   const [catalogProducts, setCatalogProducts] = useState<Product[]>(() =>
     getStoredProducts().filter((item) => item.isAvailable !== false)
   );
+  const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
+  const [categoryMap, setCategoryMap] = useState<Record<string, string>>(() =>
+    getStoredCategoryMap()
+  );
+  const [workshopEvents, setWorkshopEvents] = useState<WorkshopItem[]>(defaultWorkshops);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [filterType, setFilterType] = useState<"occasion" | "price">("occasion");
+  const [filterType, setFilterType] = useState<"occasion" | "category" | "price">("occasion");
   const [filter, setFilter] = useState("All");
   const [highlightedProductName, setHighlightedProductName] = useState<string>("");
-  const [selectedEvent, setSelectedEvent] = useState("The Art of Hand-Tied Bouquet");
+  const [selectedEvent, setSelectedEvent] = useState(
+    defaultWorkshops[0]?.title ?? ""
+  );
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [registrationSubmitted, setRegistrationSubmitted] = useState(false);
   const [isRegisteringEvent, setIsRegisteringEvent] = useState(false);
@@ -83,19 +174,28 @@ export function HomePage() {
     },
   ]);
 
-  // Sinkronisasi apabila produk diperbarui lewat localStorage / tab lain
+  // Sinkronisasi apabila produk atau kategori diperbarui lewat localStorage / tab lain
   useEffect(() => {
     const syncProducts = () => {
       setCatalogProducts(
         getStoredProducts().filter((item) => item.isAvailable !== false)
       );
+      setCategoryMap(getStoredCategoryMap());
+    };
+    const syncCategories = () => {
+      setCategories(getStoredCategories());
+      setCategoryMap(getStoredCategoryMap());
     };
 
     window.addEventListener("kalerose:products-updated", syncProducts);
+    window.addEventListener("kalerose:categories-updated", syncCategories);
     window.addEventListener("storage", syncProducts);
+    window.addEventListener("storage", syncCategories);
     return () => {
       window.removeEventListener("kalerose:products-updated", syncProducts);
+      window.removeEventListener("kalerose:categories-updated", syncCategories);
       window.removeEventListener("storage", syncProducts);
+      window.removeEventListener("storage", syncCategories);
     };
   }, []);
 
@@ -123,6 +223,39 @@ export function HomePage() {
       cancelled = true;
     };
   }, []);
+
+  // Ambil daftar workshop & event terbaru langsung dari backend API
+  const loadEventsFromBackend = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const apiEvents = await eventService.getAll(signal);
+      if (!signal?.aborted && apiEvents.length > 0) {
+        const mapped = apiEvents.map(mapApiEventToWorkshop);
+        setWorkshopEvents(mapped);
+        setSelectedEvent((current) =>
+          mapped.some((item) => item.title === current) ? current : mapped[0].title
+        );
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        console.warn("Gagal mengambil daftar event dari backend, memakai data lokal:", error);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadEventsFromBackend(controller.signal);
+
+    const refreshEvents = () => void loadEventsFromBackend();
+    window.addEventListener(EVENTS_UPDATED_EVENT, refreshEvents);
+    window.addEventListener("focus", refreshEvents);
+
+    return () => {
+      controller.abort();
+      window.removeEventListener(EVENTS_UPDATED_EVENT, refreshEvents);
+      window.removeEventListener("focus", refreshEvents);
+    };
+  }, [loadEventsFromBackend]);
 
   // Tangkap klik "Lihat di Katalog" dari Chatbot
   useEffect(() => {
@@ -161,15 +294,32 @@ export function HomePage() {
     return ["All", ...uniqueCategories];
   }, [catalogProducts]);
 
+  const categoryFilterOptions = useMemo(() => {
+    const merged = Array.from(
+      new Set([
+        ...categories,
+        ...catalogProducts.map((product) => getProductCategory(product, categoryMap)),
+      ])
+    ).filter(Boolean);
+    return ["All", ...merged];
+  }, [categories, catalogProducts, categoryMap]);
+
   const filterOptions =
     filterType === "occasion"
       ? categoryOptions
-      : ["All", "Under 500k", "500k–700k", "Above 700k", "By Request"];
+      : filterType === "category"
+        ? categoryFilterOptions
+        : ["All", "Under 500k", "500k–700k", "Above 700k", "By Request"];
 
   const visibleProducts = useMemo(() => {
     if (filter === "All") return catalogProducts;
     if (filterType === "occasion") {
       return catalogProducts.filter((product) => product.occasion === filter);
+    }
+    if (filterType === "category") {
+      return catalogProducts.filter(
+        (product) => getProductCategory(product, categoryMap) === filter
+      );
     }
     if (filter === "By Request") {
       return catalogProducts.filter((product) => product.priceType !== "fixed");
@@ -188,7 +338,7 @@ export function HomePage() {
     return catalogProducts.filter(
       (product) => product.price !== null && product.price > 700000
     );
-  }, [catalogProducts, filter, filterType]);
+  }, [catalogProducts, categoryMap, filter, filterType]);
 
   // Tempatkan produk yang dipilih dari chatbot ke urutan teratas katalog
   const orderedVisibleProducts = useMemo(() => {
@@ -306,7 +456,7 @@ export function HomePage() {
       ? recommendMatchType
       : fallbackRecommendationResult.matchType;
 
-  const chooseFilterType = (type: "occasion" | "price") => {
+  const chooseFilterType = (type: "occasion" | "category" | "price") => {
     setFilterType(type);
     setFilter("All");
     setHighlightedProductName("");
@@ -398,6 +548,12 @@ export function HomePage() {
     const phone = String(formData.get("phone") ?? "").replace(/\s+/g, "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const eventTitle = String(formData.get("event") ?? selectedEvent).trim();
+    const flowerType = String(formData.get("flowerType") ?? "").trim();
+    const participantType = String(formData.get("participantType") ?? "").trim();
+    const selectedPrice = String(formData.get("selectedPrice") ?? "").trim();
+    const preferredDate = String(formData.get("preferredDate") ?? "").trim();
+    const preferredTime = String(formData.get("preferredTime") ?? "").trim();
+    const notes = String(formData.get("notes") ?? "").trim();
     const attendeesRaw = String(formData.get("attendees") ?? "1 peserta");
     const tickets = Number.parseInt(attendeesRaw, 10) || 1;
     const isConsentGiven = formData.get("agreement") === "on";
@@ -406,53 +562,54 @@ export function HomePage() {
     setRegistrationError(null);
 
     try {
-      let matchedEventId: string | null = null;
-      try {
-        const eventsRes = await fetch(`${BACKEND_BASE_URL}/api/v1/events`, {
-          headers: { Accept: "application/json" },
-        });
-        if (eventsRes.ok) {
-          const eventsJson = await eventsRes.json();
-          const list = Array.isArray(eventsJson)
-            ? eventsJson
-            : Array.isArray(eventsJson?.data)
-              ? eventsJson.data
-              : [];
-          const found = list.find(
-            (item: { id?: string; title?: string; name?: string }) =>
-              (item.title ?? item.name ?? "").toLowerCase() === eventTitle.toLowerCase()
-          );
-          if (found?.id) {
-            matchedEventId = String(found.id);
+      const loadedMatch = workshopEvents.find(
+        (item) => item.title.toLowerCase() === eventTitle.toLowerCase()
+      );
+      let matchedEventId: string | null = loadedMatch?.id ?? null;
+
+      if (!matchedEventId) {
+        try {
+          const eventsRes = await fetch(`${BACKEND_BASE_URL}/api/v1/events`, {
+            headers: { Accept: "application/json" },
+          });
+          if (eventsRes.ok) {
+            const eventsJson = await eventsRes.json();
+            const list = Array.isArray(eventsJson)
+              ? eventsJson
+              : Array.isArray(eventsJson?.data)
+                ? eventsJson.data
+                : [];
+            const found = list.find(
+              (item: { id?: string; title?: string; name?: string }) =>
+                (item.title ?? item.name ?? "").toLowerCase() === eventTitle.toLowerCase()
+            );
+            if (found?.id) {
+              matchedEventId = String(found.id);
+            }
           }
+        } catch {
+          // Lanjutkan mengirim event_title apabila lookup daftar event belum tersedia
         }
-      } catch {
-        // Lanjutkan mengirim event_title apabila lookup daftar event belum tersedia
       }
 
-      const response = await fetch(`${BACKEND_BASE_URL}/api/v1/events/participants`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          event_id: matchedEventId,
-          event_title: eventTitle,
-          participant_name: name,
-          email,
-          whatsapp: phone,
-          ticket_qty: tickets,
-          is_consent_given: isConsentGiven,
-        }),
+      await eventService.registerParticipant({
+        event_id: matchedEventId,
+        event_title: eventTitle,
+        participant_name: name,
+        email,
+        whatsapp: phone,
+        ticket_qty: tickets,
+        flower_type: flowerType || null,
+        participant_type: participantType || null,
+        selected_price: selectedPrice || null,
+        preferred_date: preferredDate || null,
+        preferred_time: preferredTime || null,
+        notes: notes || null,
+        is_consent_given: isConsentGiven,
       });
 
-      if (!response.ok) {
-        const errBody = await response.json().catch(() => ({}));
-        throw new Error(errBody.message || errBody.error || `HTTP ${response.status}`);
-      }
-
       setRegistrationSubmitted(true);
+      void loadEventsFromBackend();
     } catch (error) {
       console.error("Gagal menyimpan registrasi workshop:", error);
       setRegistrationError(
@@ -673,6 +830,7 @@ export function HomePage() {
         openEventRegistration={openEventRegistration}
         activeMoment={activeMoment}
         setActiveMoment={setActiveMoment}
+        workshops={workshopEvents}
       />
 
       <EventRegisterModal
@@ -684,6 +842,7 @@ export function HomePage() {
         submitEventRegistration={submitEventRegistration}
         selectedEvent={selectedEvent}
         setSelectedEvent={setSelectedEvent}
+        workshops={workshopEvents}
       />
 
       <SocialProofSection />

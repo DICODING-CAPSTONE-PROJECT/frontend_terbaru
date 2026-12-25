@@ -1,3 +1,4 @@
+import { apiBase, BackendApiError, getStoredBackendToken } from "./backend-api.service";
 import type { EventRecord } from "./event.service";
 import { isCalendarDate, nonEmptyText, positiveInteger, readDirectory } from "./operational-transport";
 
@@ -9,6 +10,12 @@ export interface ParticipantRecord {
   phone: string;
   registeredOn: string;
   tickets: number;
+  flowerType?: string | null;
+  participantType?: string | null;
+  selectedPrice?: string | null;
+  preferredDate?: string | null;
+  preferredTime?: string | null;
+  notes?: string | null;
   paymentStatus: "Paid" | "Pending" | "Failed";
 }
 
@@ -22,6 +29,12 @@ interface BackendParticipant {
   consent_at?: string | null;
   created_at?: string | null;
   ticket_qty: number | string;
+  flower_type?: string | null;
+  participant_type?: string | null;
+  selected_price?: string | null;
+  preferred_date?: string | null;
+  preferred_time?: string | null;
+  notes?: string | null;
   payment_status?: ParticipantRecord["paymentStatus"] | null;
 }
 
@@ -79,6 +92,17 @@ export function decodeParticipant(record: unknown): ParticipantRecord {
     phone: participant.whatsapp,
     registeredOn: date,
     tickets: qty,
+    flowerType: typeof participant.flower_type === "string" ? participant.flower_type : null,
+    participantType:
+      typeof participant.participant_type === "string" ? participant.participant_type : null,
+    selectedPrice:
+      typeof participant.selected_price === "string" ? participant.selected_price : null,
+    preferredDate: parseIsoDate(participant.preferred_date) ?? null,
+    preferredTime:
+      typeof participant.preferred_time === "string" && participant.preferred_time.trim()
+        ? participant.preferred_time.trim().slice(0, 5)
+        : null,
+    notes: typeof participant.notes === "string" ? participant.notes : null,
     paymentStatus: status,
   };
 }
@@ -95,4 +119,54 @@ export async function readParticipants(events: EventRecord[], signal: AbortSigna
     throw new Error("Relasi peserta dan acara tidak valid.");
   }
   return result;
+}
+
+async function participantMutation(
+  path: string,
+  method: "PUT" | "DELETE",
+  body?: Record<string, unknown>,
+): Promise<void> {
+  const token = getStoredBackendToken();
+  const response = await fetch(`${apiBase()}/api/v1${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    credentials: "omit",
+    cache: "no-store",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { message?: unknown; error?: unknown }
+    | null;
+
+  if (!response.ok) {
+    const serverMessage =
+      typeof payload?.message === "string"
+        ? payload.message
+        : typeof payload?.error === "string"
+          ? payload.error
+          : `Permintaan gagal (HTTP ${response.status}).`;
+    throw new BackendApiError(serverMessage, response.status);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("kalerose:events-updated"));
+  }
+}
+
+export async function updateParticipantPaymentStatus(
+  id: string,
+  paymentStatus: ParticipantRecord["paymentStatus"],
+): Promise<void> {
+  await participantMutation(`/events/participants/${encodeURIComponent(id)}/payment`, "PUT", {
+    payment_status: paymentStatus,
+  });
+}
+
+export async function deleteParticipantRecord(id: string): Promise<void> {
+  await participantMutation(`/events/participants/${encodeURIComponent(id)}`, "DELETE");
 }

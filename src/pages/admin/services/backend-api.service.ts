@@ -9,7 +9,9 @@ export class BackendApiError extends Error {
 }
 
 function invalid(): never {
-  throw new BackendApiError("Respons API tidak sesuai kontrak backend.");
+  throw new BackendApiError(
+    "Maaf, ada kendala saat membaca data dari server. Silakan muat ulang halaman atau coba beberapa saat lagi."
+  );
 }
 
 function object(value: unknown): JsonObject {
@@ -37,17 +39,25 @@ function month(value: unknown): string {
 
 export function apiBase() {
   const configured = import.meta.env.VITE_API_BASE_URL;
-  if (!configured) throw new BackendApiError("Atur VITE_API_BASE_URL untuk mode API.");
+  if (!configured) {
+    throw new BackendApiError(
+      "Alamat server Kalerose belum diatur. Hubungi pengelola website untuk membantu pengecekan."
+    );
+  }
   let url: URL;
   try {
     url = new URL(configured);
   } catch {
-    throw new BackendApiError("URL backend tidak valid.");
+    throw new BackendApiError(
+      "Alamat server Kalerose belum benar. Hubungi pengelola website untuk membantu pengecekan."
+    );
   }
   const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
   if ((url.protocol !== "https:" && !(url.protocol === "http:" && loopback))
     || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw new BackendApiError("Gunakan origin HTTPS backend atau HTTP loopback.");
+    throw new BackendApiError(
+      "Pengaturan koneksi server belum aman atau belum sesuai. Hubungi pengelola website."
+    );
   }
   return url.origin;
 }
@@ -88,11 +98,41 @@ export async function request(
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
   } catch {
-    throw new BackendApiError(timeout.aborted ? "Waktu tunggu API habis." : "Backend tidak dapat dihubungi.");
+    throw new BackendApiError(
+      timeout.aborted
+        ? "Koneksi ke server terlalu lama. Pastikan internet Anda lancar, lalu coba lagi."
+        : "Tidak dapat terhubung ke server Kalerose. Periksa koneksi internet Anda atau coba beberapa saat lagi."
+    );
   }
-  if (response.status === 401) throw new BackendApiError("Kredensial atau sesi tidak valid.", 401);
-  if (response.status === 403) throw new BackendApiError("Akun ini tidak memiliki izin.", 403);
-  if (!response.ok) throw new BackendApiError(`Permintaan API gagal (HTTP ${response.status}).`, response.status);
+  if (response.status === 401) {
+    const isLogin = path === "/auth/login";
+    throw new BackendApiError(
+      isLogin
+        ? "Email atau kata sandi yang Anda masukkan salah. Silakan cek kembali huruf besar/kecilnya. Jika lupa kata sandi, hubungi Super Admin atau pemilik toko."
+        : "Sesi masuk Anda sudah berakhir demi keamanan. Silakan masuk kembali.",
+      401
+    );
+  }
+  if (response.status === 403) {
+    throw new BackendApiError(
+      "Akun Anda tidak memiliki akses untuk halaman ini. Jika merasa seharusnya bisa mengakses, hubungi Super Admin.",
+      403
+    );
+  }
+  if (response.status === 429) {
+    throw new BackendApiError(
+      "Terlalu banyak percobaan dalam waktu singkat. Mohon tunggu sebentar lalu coba lagi.",
+      429
+    );
+  }
+  if (!response.ok) {
+    throw new BackendApiError(
+      response.status >= 500
+        ? "Sistem sedang mengalami gangguan sementara. Silakan tunggu sebentar dan coba lagi."
+        : "Permintaan belum berhasil diproses. Periksa kembali data yang Anda isi lalu coba lagi.",
+      response.status
+    );
+  }
   if (!response.headers.get("content-type")?.includes("application/json")) return invalid();
   const body = object(await response.json().catch(invalid));
   return body.status === "success" && Object.hasOwn(body, "data") ? body.data : invalid();

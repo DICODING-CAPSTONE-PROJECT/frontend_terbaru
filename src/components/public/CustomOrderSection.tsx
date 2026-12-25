@@ -1,4 +1,5 @@
 ﻿import { Arrow } from "./Icons";
+import { buildDeliveryOrderUrl } from "../../utils/whatsappHelper";
 
 export function CustomOrderSection() {
   return (
@@ -17,7 +18,7 @@ export function CustomOrderSection() {
           </p>
           <a
             className="button-primary mt-9 inline-flex"
-            href="https://wa.me/6285174140768?text=Halo%20Kalerose,%20saya%20ingin%20custom%20order."
+            href={buildDeliveryOrderUrl({ isCustomOrder: true })}
             target="_blank"
             rel="noreferrer"
           >

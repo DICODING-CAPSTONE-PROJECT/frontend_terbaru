@@ -600,15 +600,29 @@ function DashboardContent({
 
   const [open, setOpen] = useState(() => window.matchMedia("(min-width: 768px)").matches);
 
-  const [route, setRoute] = useState(() => window.location.hash);
+  const resolveRoute = () => {
+    if (window.location.hash) return window.location.hash;
+    const pathname = window.location.pathname;
+    if (pathname === "/admin/events") return "#events";
+    if (pathname === "/admin/participants") return "#participants";
+    if (pathname === "/admin/products" || pathname === "/admin/catalog") return "#catalog";
+    if (pathname === "/admin/reports") return "#reports";
+    return "";
+  };
+
+  const [route, setRoute] = useState(resolveRoute);
   const page: Page = navigation.find((item) => "#" + item.id === route.split("?")[0])?.id ?? "overview";
   const setPage = (next: Page) => {
     window.location.hash = next;
   };
   useEffect(() => {
-    const synchronize = () => setRoute(window.location.hash);
+    const synchronize = () => setRoute(resolveRoute());
     window.addEventListener("hashchange", synchronize);
-    return () => window.removeEventListener("hashchange", synchronize);
+    window.addEventListener("popstate", synchronize);
+    return () => {
+      window.removeEventListener("hashchange", synchronize);
+      window.removeEventListener("popstate", synchronize);
+    };
   }, []);
 
   const [dark, setDark] = useState(false);
@@ -769,7 +783,7 @@ function DashboardContent({
             )}
             {operational && (
               <KaleroseSuspense fallback={<KalerosePageLoading />}>
-                <EventDirectory key={route} view={page} />
+                <EventDirectory key={route} view={page} route={route} />
               </KaleroseSuspense>
             )}
             {model && salesData && (
