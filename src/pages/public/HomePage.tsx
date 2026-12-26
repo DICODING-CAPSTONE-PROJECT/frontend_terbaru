@@ -1,4 +1,5 @@
-﻿﻿import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+﻿﻿import axios from "axios";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   eventMoments,
   getStoredProducts,
@@ -37,10 +38,6 @@ import { FaqSection } from "../../components/public/FaqSection";
 
 const BACKEND_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
-).replace(/\/$/, "");
-
-const AI_CHATBOT_BASE_URL = (
-  import.meta.env.VITE_AI_CHATBOT_URL ?? "http://localhost:8000"
 ).replace(/\/$/, "");
 
 const FALLBACK_WA_URL =
@@ -706,34 +703,39 @@ export function HomePage() {
     setIsChatLoading(true);
 
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
 
     try {
       // Gunakan session_id segar agar server tidak menarik cache/riwayat jawaban lama
       const requestSessionId = createFreshChatSessionId();
 
-      const response = await fetch(`${AI_CHATBOT_BASE_URL}/api/v1/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
+      // Akses layanan Gen AI melalui Backend (/api/ai/chat) agar tervalidasi Joi dan tersimpan di PostgreSQL
+      const response = await axios.post<{
+        status?: string;
+        message?: string;
+        data?: {
+          reply?: string;
+          whatsapp_url?: string;
+        };
+        reply?: string;
+      }>(
+        `${BACKEND_BASE_URL}/api/ai/chat`,
+        {
           session_id: requestSessionId,
           message: trimmedQuestion,
           top_k: 5,
-        }),
-        signal: controller.signal,
-      });
+        },
+        {
+          timeout: 20000,
+          signal: controller.signal,
+        }
+      );
 
       window.clearTimeout(timeoutId);
 
-      if (!response.ok) {
-        throw new Error(`AI_HTTP_${response.status}`);
-      }
-
-      const data: { reply?: string; error?: string } = await response.json();
-      const rawReply = data.reply?.trim() || "";
+      const payload = response.data;
+      const rawReply = (payload?.data?.reply ?? payload?.reply ?? "").trim();
+      const suggestedWhatsappUrl = payload?.data?.whatsapp_url || undefined;
 
       const looksLikeTechnicalError =
         !rawReply ||
@@ -751,15 +753,25 @@ export function HomePage() {
           : rawReply;
 
       setChatMessages((current) =>
-        current.map((msg) => (msg.id === loadingMsgId ? { ...msg, text: finalBotReply } : msg))
+        current.map((msg) =>
+          msg.id === loadingMsgId
+            ? { ...msg, text: finalBotReply, whatsappUrl: suggestedWhatsappUrl }
+            : msg
+        )
       );
     } catch (error) {
       window.clearTimeout(timeoutId);
       console.warn("AI Chatbot mengalami kendala:", error);
 
-      const errMessage = error instanceof Error ? error.message : "";
-      const isRateLimited = errMessage.includes("429");
-      const fallbackNotice = buildChatbotServiceNotice(trimmedQuestion, isRateLimited);
+      const backendErrorMessage = axios.isAxiosError(error)
+        ? (error.response?.data as { message?: string } | undefined)?.message
+        : undefined;
+      const statusCode = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const isRateLimited = statusCode === 429;
+      const fallbackNotice =
+        backendErrorMessage && !/internal server error|exception/i.test(backendErrorMessage)
+          ? `${backendErrorMessage}\n\nJika butuh bantuan cepat, Anda juga bisa langsung menghubungi admin Kalerose via WhatsApp.`
+          : buildChatbotServiceNotice(trimmedQuestion, isRateLimited);
 
       setChatMessages((current) =>
         current.map((msg) =>

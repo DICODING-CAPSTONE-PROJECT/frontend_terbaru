@@ -5,9 +5,12 @@ export interface DeliveryOrderOptions {
   priceLabel?: string;
   imageUrl?: string;
   isCustomOrder?: boolean;
+  customSummary?: string;
   addons?: string[];
   estimatedTotal?: string;
   note?: string;
+  greetingTo?: string;
+  greetingFrom?: string;
 }
 
 export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): string {
@@ -16,9 +19,12 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     priceLabel,
     imageUrl,
     isCustomOrder = false,
+    customSummary,
     addons = [],
     estimatedTotal,
     note,
+    greetingTo,
+    greetingFrom,
   } = options;
 
   const lines: string[] = ["Format Order Kalerose DELIVERY🌹"];
@@ -30,7 +36,11 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
         : `Produk: *${productName}*`
     );
   } else if (isCustomOrder) {
-    lines.push("Pesanan: Custom Order");
+    lines.push(
+      customSummary?.trim()
+        ? `Pesanan: Custom Order (${customSummary.trim()})`
+        : "Pesanan: Custom Order"
+    );
   }
 
   if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
@@ -58,10 +68,10 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     "No.HP Penerima: ",
     "",
     "Isi kartu ucapan ditulis apa? ",
-    "To: ",
+    `To: ${greetingTo?.trim() ?? ""}`,
     `Isi ucapan: ${note?.trim() ?? ""}`,
     "",
-    "From: "
+    `From: ${greetingFrom?.trim() ?? ""}`
   );
 
   return lines.join("\n");
