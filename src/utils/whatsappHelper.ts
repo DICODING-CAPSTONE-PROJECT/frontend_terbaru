@@ -13,6 +13,20 @@ export interface DeliveryOrderOptions {
   greetingFrom?: string;
 }
 
+export function resolveAbsoluteImageUrl(imageUrl?: string): string | undefined {
+  const trimmed = imageUrl?.trim();
+  if (!trimmed || trimmed.startsWith("data:")) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return encodeURI(trimmed);
+
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://kalerose.vercel.app";
+
+  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return encodeURI(`${origin}${normalizedPath}`);
+}
+
 export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): string {
   const {
     productName,
@@ -27,7 +41,7 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     greetingFrom,
   } = options;
 
-  const lines: string[] = ["Format Order Kalerose DELIVERY🌹"];
+  const lines: string[] = ["Format Order Kalerose DELIVERY\u{1F339}"];
 
   if (productName) {
     lines.push(
@@ -43,8 +57,9 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     );
   }
 
-  if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
-    lines.push(`Foto Produk: ${imageUrl}`);
+  const resolvedImageUrl = resolveAbsoluteImageUrl(imageUrl);
+  if (resolvedImageUrl) {
+    lines.push(`Foto Produk: ${resolvedImageUrl}`);
   }
 
   if (addons.length > 0) {
@@ -78,7 +93,7 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
 }
 
 export function buildWhatsAppUrl(message: string): string {
-  return `https://wa.me/${KALEROSE_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  return `https://api.whatsapp.com/send?phone=${KALEROSE_WHATSAPP_NUMBER}&text=${encodeURIComponent(message)}`;
 }
 
 export function buildDeliveryOrderUrl(options: DeliveryOrderOptions = {}): string {
