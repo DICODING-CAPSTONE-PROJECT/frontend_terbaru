@@ -41,7 +41,7 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     greetingFrom,
   } = options;
 
-  const lines: string[] = ["Format Order Kalerose DELIVERY\u{1F339}"];
+  const lines: string[] = ["Format Order Kalerose DELIVERY \u2740"];
 
   if (productName) {
     lines.push(
