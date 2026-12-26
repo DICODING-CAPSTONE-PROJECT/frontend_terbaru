@@ -13,18 +13,37 @@ export interface DeliveryOrderOptions {
   greetingFrom?: string;
 }
 
-export function resolveAbsoluteImageUrl(imageUrl?: string): string | undefined {
+export function resolveAbsoluteImageUrl(
+  imageUrl?: string,
+  productName?: string
+): string | undefined {
   const trimmed = imageUrl?.trim();
   if (!trimmed || trimmed.startsWith("data:")) return undefined;
-  if (/^https?:\/\//i.test(trimmed)) return encodeURI(trimmed);
 
-  const origin =
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : "https://kalerose.vercel.app";
+  let fullUrl: string;
+  if (/^https?:\/\//i.test(trimmed)) {
+    fullUrl = encodeURI(trimmed);
+  } else {
+    const origin =
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : "https://kalerose.vercel.app";
 
-  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-  return encodeURI(`${origin}${normalizedPath}`);
+    const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    fullUrl = encodeURI(`${origin}${normalizedPath}`);
+  }
+
+  const slug = productName
+    ?.trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-zA-Z0-9_-]/g, "");
+
+  if (slug) {
+    const separator = fullUrl.includes("?") ? "&" : "?";
+    return `${fullUrl}${separator}produk=${slug}`;
+  }
+
+  return fullUrl;
 }
 
 export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): string {
@@ -57,9 +76,13 @@ export function buildDeliveryOrderMessage(options: DeliveryOrderOptions = {}): s
     );
   }
 
-  const resolvedImageUrl = resolveAbsoluteImageUrl(imageUrl);
+  const resolvedImageUrl = resolveAbsoluteImageUrl(imageUrl, productName);
   if (resolvedImageUrl) {
-    lines.push(`Foto Produk: ${resolvedImageUrl}`);
+    lines.push(
+      productName
+        ? `Foto *${productName}*: ${resolvedImageUrl}`
+        : `Foto Produk: ${resolvedImageUrl}`
+    );
   }
 
   if (addons.length > 0) {
