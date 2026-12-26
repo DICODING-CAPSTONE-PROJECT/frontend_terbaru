@@ -126,6 +126,7 @@ export function ProductCatalog({
     return buildDeliveryOrderMessage({
       productName: product.name,
       priceLabel: formatProductPrice(product),
+      imageUrl: product.image,
       addons: addonLabels,
       estimatedTotal,
       note: orderNote.trim() || undefined,
