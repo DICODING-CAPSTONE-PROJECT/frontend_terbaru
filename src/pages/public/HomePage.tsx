@@ -40,6 +40,10 @@ const BACKEND_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000"
 ).replace(/\/$/, "");
 
+const API_V1_BASE_URL = BACKEND_BASE_URL.endsWith("/api/v1")
+  ? BACKEND_BASE_URL
+  : `${BACKEND_BASE_URL}/api/v1`;
+
 const FALLBACK_WA_URL =
   "https://wa.me/6285174140768?text=Halo%20Admin%20Kalerose%20Florist%2C%20saya%20ingin%20bertanya%20mengenai%20katalog%20dan%20pemesanan%20bunga.";
 
@@ -709,7 +713,7 @@ export function HomePage() {
       // Gunakan session_id segar agar server tidak menarik cache/riwayat jawaban lama
       const requestSessionId = createFreshChatSessionId();
 
-      // Akses layanan Gen AI melalui Backend (/api/ai/chat) agar tervalidasi Joi dan tersimpan di PostgreSQL
+      // Akses layanan Gen AI melalui Backend (/api/v1/ai/chat) agar tervalidasi Joi dan tersimpan di PostgreSQL
       const response = await axios.post<{
         status?: string;
         message?: string;
@@ -719,7 +723,7 @@ export function HomePage() {
         };
         reply?: string;
       }>(
-        `${BACKEND_BASE_URL}/api/ai/chat`,
+        `${API_V1_BASE_URL}/ai/chat`,
         {
           session_id: requestSessionId,
           message: trimmedQuestion,
