@@ -13,13 +13,15 @@ export const chartLegend = { iconSize: 11, wrapperStyle: { paddingTop: 8 } };
 
 export const chartTooltip = {
   contentStyle: {
-    backgroundColor: "var(--sidebar)",
-    borderColor: "var(--border)",
+    backgroundColor: "var(--card)",
+    border: "1px solid var(--border)",
     color: "var(--foreground)",
     borderRadius: 8,
+    padding: "10px 14px",
+    boxShadow: "0 8px 24px rgba(24, 20, 15, 0.12)",
     whiteSpace: "normal",
   },
-  itemStyle: { color: "var(--foreground)" },
-  labelStyle: { color: "var(--foreground)" },
-  cursor: { fill: "rgba(152, 101, 115, 0.10)", stroke: "var(--chart-tick)" },
+  itemStyle: { color: "var(--foreground)", fontSize: 13 },
+  labelStyle: { color: "var(--foreground)", fontWeight: 600, marginBottom: 4 },
+  cursor: { fill: "rgba(107, 29, 47, 0.08)", stroke: "var(--chart-tick)" },
 } satisfies Partial<TooltipProps<number, string>>;
