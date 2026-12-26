@@ -774,18 +774,25 @@
 
 .em-action-buttons {
   display: flex;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 6px;
 }
 
 .em-action-buttons button {
-  width: 31px;
+  min-width: 31px;
   height: 31px;
-  display: grid;
-  place-items: center;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  color: var(--muted);
+  color: var(--foreground);
   background: var(--card);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 

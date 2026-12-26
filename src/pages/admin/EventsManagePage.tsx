@@ -1107,36 +1107,39 @@ export default function EventsManagePage() {
                         <div className="em-action-buttons">
                           <button
                             type="button"
-                            title="View participants"
-                            aria-label={`View participants for ${event.title}`}
+                            title="Lihat daftar peserta acara ini"
+                            aria-label={`Lihat peserta untuk ${event.title}`}
                             onClick={() => openParticipantsForEvent(event)}
                           >
-                            <Icon name="eye" size={16} />
+                            <Icon name="eye" size={14} />
+                            <span>Lihat Peserta</span>
                           </button>
                           {isApi && (
                             <>
                               <button
                                 type="button"
-                                title="Edit event"
+                                title="Edit detail acara"
                                 aria-label={`Edit ${event.title}`}
                                 onClick={() => {
                                   setModalError("");
                                   setEditing(event);
                                 }}
                               >
-                                <Icon name="edit" size={16} />
+                                <Icon name="edit" size={14} />
+                                <span>Edit</span>
                               </button>
                               <button
                                 type="button"
                                 className="danger"
-                                title="Delete event"
-                                aria-label={`Delete ${event.title}`}
+                                title="Hapus acara"
+                                aria-label={`Hapus ${event.title}`}
                                 onClick={() => {
                                   setModalError("");
                                   setDeleting(event);
                                 }}
                               >
-                                <Icon name="trash" size={16} />
+                                <Icon name="trash" size={14} />
+                                <span>Hapus</span>
                               </button>
                             </>
                           )}
